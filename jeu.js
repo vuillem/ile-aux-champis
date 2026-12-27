@@ -6,17 +6,20 @@ const NIVEAUX = {
   facile: { bots: 7, erreur: 3.4, degats: .3, reaction: 1.3, pause: 1.8, surJoueur: 1, repit: 32, aide: .30, planches: 20, course: .84, coffres: { attente: 30, garde: 32, max: 2 } },
   normal: { bots: 11, erreur: 2.3, degats: .36, reaction: .9, pause: 1.2, surJoueur: 2, repit: 24, aide: .20, planches: 14, course: .95, coffres: { attente: 18, garde: 22, max: 4 } },
   costaud: { bots: 15, erreur: 1.4, degats: .42, reaction: .6, pause: .9, surJoueur: 2, repit: 22, aide: .12, planches: 12, course: 1.03, coffres: { attente: 12, garde: 17, max: 5 } } };
+// allure : vitesse de déplacement avec l'arme en main (1 par défaut). Grosse et puissante, elle ralentit ; légère, elle accélère.
 const ARMES = {
   bulles: { nom: 'Lance-bulles', couleur: '#4fd8ff', cadence: .17, degats: 8, vitesse: 46, portee: 42, taille: .2, ecart: .012, pref: 14 },
-  spores: { nom: 'Souffle-spores', couleur: '#c6f04a', cadence: .85, degats: 8, vitesse: 40, portee: 17, taille: .16, ecart: .075, plombs: 7, pref: 7 },
-  tartes: { nom: 'Lance-tartes', couleur: '#ff8fc0', cadence: 1.15, degats: 38, vitesse: 27, portee: 45, taille: .42, ecart: .005, splash: 4.2, chute: 9, pref: 16 },
+  spores: { nom: 'Souffle-spores', couleur: '#c6f04a', allure: 0.96, cadence: .85, degats: 8, vitesse: 40, portee: 17, taille: .16, ecart: .075, plombs: 7, pref: 7 },
+  tartes: { nom: 'Lance-tartes', couleur: '#ff8fc0', allure: 0.9, cadence: 1.15, degats: 38, vitesse: 27, portee: 45, taille: .42, ecart: .005, splash: 4.2, chute: 9, pref: 16 },
   arc: { nom: 'Arc arc-en-ciel', couleur: '#ffd23c', cadence: .95, degats: 34, vitesse: 85, portee: 75, taille: .2, ecart: 0, pref: 26 },
   confettis: { nom: 'Mitraille-confettis', couleur: '#ff6fae', cadence: .085, degats: 5, vitesse: 44, portee: 32, taille: .13, ecart: .045, pref: 11 },
-  ventouses: { nom: 'Pistolet à ventouses', couleur: '#ff7a2f', cadence: .5, degats: 21, vitesse: 58, portee: 52, taille: .16, ecart: .006, pref: 19 },
-  glace: { nom: 'Souffle-glace', couleur: '#bfeaff', cadence: .3, degats: 9, vitesse: 38, portee: 28, taille: .22, ecart: .02, gele: 1.6, pref: 12 }, // ralentit
-  ballons: { nom: 'Lance-ballons', couleur: '#54d06a', cadence: 1.15, degats: 36, vitesse: 23, portee: 90, taille: .34, ecart: .01, splash: 4.5, chute: 17, meche: 1.7, pref: 15 }, // rebondit puis éclate
-  ressort: { nom: 'Gant à ressort', couleur: '#e0452f', cadence: .75, degats: 24, vitesse: 42, portee: 7.5, taille: .36, ecart: 0, pousse: 17, pref: 4 }, // repousse
-  abeilles: { nom: 'Ruche à abeilles', couleur: '#ffd23c', cadence: 1, degats: 11, vitesse: 16, portee: 46, taille: .17, ecart: .2, plombs: 3, guide: 3, pref: 20 } }; // suit sa cible
+  ventouses: { nom: 'Pistolet à ventouses', couleur: '#ff7a2f', allure: 1.06, cadence: .5, degats: 21, vitesse: 58, portee: 52, taille: .16, ecart: .006, pref: 19 },
+  glace: { nom: 'Souffle-glace', couleur: '#bfeaff', allure: 0.96, cadence: .3, degats: 9, vitesse: 38, portee: 28, taille: .22, ecart: .02, gele: 1.6, pref: 12 }, // ralentit
+  ballons: { nom: 'Lance-ballons', couleur: '#54d06a', allure: 0.92, cadence: 1.15, degats: 36, vitesse: 23, portee: 90, taille: .34, ecart: .01, splash: 4.5, chute: 17, meche: 1.7, pref: 15 }, // rebondit puis éclate
+  ressort: { nom: 'Gant à ressort', couleur: '#e0452f', allure: 1.05, cadence: .75, degats: 24, vitesse: 42, portee: 7.5, taille: .36, ecart: 0, pousse: 17, pref: 4 }, // repousse
+  abeilles: { nom: 'Ruche à abeilles', couleur: '#ffd23c', allure: 0.95, cadence: 1, degats: 11, vitesse: 16, portee: 46, taille: .17, ecart: .2, plombs: 3, guide: 3, pref: 20 } }; // suit sa cible
+const ALLURE_COURSE = .3; // dans la course, l'effet est réduit : l'arme ne doit pas décider du gagnant
+const allure = p => { const a = ARMES[p.choix].allure || 1; return S.course ? 1 + (a - 1) * ALLURE_COURSE : a; }, poids = a => { const v = ARMES[a].allure || 1; return v > 1 ? 'légère' : v < 1 ? 'lourde' : ''; };
 const PRIX_ARMES = { ventouses: 80, confettis: 120, spores: 120, glace: 150, ressort: 150, arc: 200, tartes: 200, ballons: 250, abeilles: 300 }, MAX_ARMES = 4;
 // Caractères des adversaires. tour : envie de bâtir ; etages : hauteur visée ; fuite : vie sous laquelle il se met à l'abri.
 const CARACTERES = {
@@ -234,7 +237,7 @@ const horsZone = p => !S.course && hypot(p.x - S.zone.x, p.z - S.zone.z) > S.zon
 
 /* ---------- mouvement ---------- */
 function bouge(p, dt) {
-  let v = p.humain && !p.auto ? VITESSE : S.course ? VITESSE_COURSE * (p.envol ? max(1, p.vit) : p.vit) : VITESSE_BOT; if (p.plane) v = 12;
+  let v = p.humain && !p.auto ? VITESSE : S.course ? VITESSE_COURSE * (p.envol ? max(1, p.vit) : p.vit) : VITESSE_BOT; v *= allure(p); if (p.plane) v = 12;
   if (p.sonne > 0) { p.sonne -= dt; v *= .15; } if (p.gele > 0) { p.gele -= dt; v *= .45; if (Math.random() < dt * 9) eclat(p.x, p.y + 1, p.z, '#dff6ff', 1, 2, .12, .5); } const frein = Math.exp(-dt * 2.6); p.kx *= frein; p.kz *= frein;
   if (p.support && p.support.tapis) p.z += p.support.tapis * dt; if (p.support && p.support.ampl) p.x += p.support.dx;
   p.rx = p.mx * v + p.kx; p.rz = p.mz * v + p.kz; p.x += p.rx * dt; p.z += p.rz * dt; pousseHorsMurs(p, .42);
@@ -460,6 +463,7 @@ function pense(b, dt) {
     if (choix !== avant) I.vu = 0; I.cible = choix;
     if (Math.random() < .12) I.cote *= -1;
     // meilleure arme pour la distance
+    if (!choix && C.anticipe) b.choix = b.armes.slice().sort((m, n) => (ARMES[n].allure || 1) - (ARMES[m].allure || 1))[0]; // le stratège court avec son arme la plus légère
     if (choix) { const d = hypot(choix.x - b.x, choix.z - b.z); b.choix = b.armes.slice().sort((m, n) => abs(ARMES[m].pref - d) - abs(ARMES[n].pref - d) + (m === 'bulles' ? 3 : 0) - (n === 'bulles' ? 3 : 0))[0]; }
     const loin = (x, z2) => hypot(x - z.nx, z2 - z.nz) > max(z.nr, 3) * .85;
     if (!I.but || I.but.ouvert || (I.but.g && !coffrePermis(I.but, b)) || hypot(I.but.x - b.x, I.but.z - b.z) < 2 || loin(I.but.x, I.but.z)) {
@@ -557,7 +561,7 @@ function assouplit(p, dt) {
   let vers = 0; if (va > .15) { vers = Math.atan2(mx * c - mz * s, mx * s + mz * c); const seuil = A.sens > 0 ? 2 : 1.7; A.sens = abs(vers) > seuil ? -1 : 1; if (A.sens < 0) vers -= Math.sign(vers) * PI; }
   A.hanche += (borne(vers * .85 - A.tour * .07, 1.25) - A.hanche) * min(1, dt * 11); A.tete += (borne(A.tour * .13 + (A.sens > 0 ? vers * .3 : 0), .7) - A.tete) * min(1, dt * 9);
   A.va += (max(va, p.sol ? min(.45, abs(A.tour) * .12) : 0) - A.va) * min(1, dt * 14); // petits pas quand on tourne sur place
-  if (p.sol && !A.sol) A.choc = min(1, max(0, -A.vy - 3) / 13); A.sol = p.sol; if (!p.sol) A.vy = p.vy; A.choc = max(0, A.choc - dt * 4.5); p.pas += dt * A.va * 10.5 * A.sens; return A;
+  if (p.sol && !A.sol) A.choc = min(1, max(0, -A.vy - 3) / 13); A.sol = p.sol; if (!p.sol) A.vy = p.vy; A.choc = max(0, A.choc - dt * 4.5); p.pas += dt * A.va * 10.5 * allure(p) * A.sens; return A;
 }
 function anime(p, dt) {
   p.g.position.set(p.x, p.y, p.z); p.g.rotation.y = p.a; p.recharge -= dt;
@@ -608,7 +612,7 @@ const chiffres = Array.from({ length: 10 }, () => { const e = document.createEle
 function chiffre(v, n, bouclier) { const c = chiffres[ic = (ic + 1) % 10]; Object.assign(c, { t: .8, x: v.x + hasard(-.4, .4), y: v.y + 2.1, z: v.z }); c.e.textContent = n; c.e.style.color = bouclier ? '#8fe9ff' : '#fff'; }
 const ecran = (x, y, z) => { v2.set(x, y, z).project(camera); return v2.z < 1 ? [(v2.x + 1) / 2 * innerWidth, (1 - v2.y) / 2 * innerHeight] : null; };
 function armesHud() {
-  $('armes').replaceChildren(...S.moi.armes.map(a => { const b = document.createElement('button'); b.className = a === S.moi.choix ? 'pris' : ''; b.setAttribute('aria-label', ARMES[a].nom); const im = new Image(); im.src = vignettes[a]; im.alt = ''; b.append(im); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); S.moi.choix = a; armesHud(); message(ARMES[a].nom, 1.4); }); return b; }));
+  $('armes').replaceChildren(...S.moi.armes.map(a => { const b = document.createElement('button'); b.className = a === S.moi.choix ? 'pris' : ''; b.setAttribute('aria-label', ARMES[a].nom); const im = new Image(); im.src = vignettes[a]; im.alt = ''; b.append(im); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); S.moi.choix = a; armesHud(); const q = poids(a); message(ARMES[a].nom + (q === 'légère' ? ' : légère, tu cours plus vite' : q ? ' : lourde, tu cours moins vite' : ''), q ? 2 : 1.4); }); return b; }));
 }
 let ech = 1; const carte = $('carte'), cx = carte.getContext('2d'), fond = document.createElement('canvas'); fond.width = fond.height = carte.width; const CW = carte.width, sx = x => CW / 2 - x * ech, sy = z => CW / 2 - z * ech;
 function dessineFond() {
@@ -674,9 +678,9 @@ function boutique(quoi = onglet) {
   onglet = quoi; if (!vignettes.s0 && quoi === 'tenues') photographie(SKINS.map((k, i) => { const M = creeModele(i); poseModele(M, 'bulles', false); M.arme.visible = false; M.modele.rotation.y = -.35; return k.prix ? ['s' + i, M.modele, 4.4, 1] : null; }).filter(Boolean).concat([['s0', new T.Group(), 4, 1]]));
   $('boutique').hidden = false; $('b-pieces').textContent = garde.pieces; for (const b of document.querySelectorAll('[data-onglet]')) b.setAttribute('aria-pressed', b.dataset.onglet === quoi);
   $('rayon').hidden = quoi === 'sauvegarde'; $('coffre-fort').hidden = quoi !== 'sauvegarde'; if (quoi === 'sauvegarde') { $('mon-code').textContent = codeSauvegarde(); $('code-dit').textContent = ''; return; }
-  const articles = quoi === 'tenues' ? SKINS.map((k, i) => ({ cle: 's' + i, nom: k.nom, prix: k.prix, a: possede(i), mis: garde.skin === i, achete: () => garde.skins.push(k.nom), met: () => { garde.skin = i; } })).filter(k => k.prix) : ORDRE_ARMES.filter(a => PRIX_ARMES[a]).map(a => ({ cle: a, nom: ARMES[a].nom, prix: PRIX_ARMES[a], a: garde.armes.includes(a), mis: garde.arme === a, achete: () => garde.armes.push(a), met: () => { garde.arme = garde.arme === a ? null : a; } }));
+  const articles = quoi === 'tenues' ? SKINS.map((k, i) => ({ cle: 's' + i, nom: k.nom, prix: k.prix, a: possede(i), mis: garde.skin === i, achete: () => garde.skins.push(k.nom), met: () => { garde.skin = i; } })).filter(k => k.prix) : ORDRE_ARMES.filter(a => PRIX_ARMES[a]).map(a => ({ cle: a, nom: ARMES[a].nom, poids: poids(a), prix: PRIX_ARMES[a], a: garde.armes.includes(a), mis: garde.arme === a, achete: () => garde.armes.push(a), met: () => { garde.arme = garde.arme === a ? null : a; } }));
   $('rayon').replaceChildren(...articles.map(k => {
-    const b = document.createElement('button'), im = new Image(), n = document.createElement('span'), px = document.createElement('b'); im.src = vignettes[k.cle]; im.alt = ''; n.textContent = k.nom; px.textContent = k.mis ? 'Choisi' : k.a ? 'Prendre' : garde.pieces >= k.prix ? `Acheter : ${k.prix}` : `${k.prix} pièces`; b.className = k.mis ? 'mis' : k.a ? 'a' : garde.pieces >= k.prix ? 'ok' : 'cher'; b.append(im, n, px);
+    const b = document.createElement('button'), im = new Image(), n = document.createElement('span'), i = document.createElement('i'), px = document.createElement('b'); im.src = vignettes[k.cle]; im.alt = ''; n.textContent = k.nom; if (k.poids !== undefined) i.textContent = k.poids ? `Arme ${k.poids}` : 'Poids moyen'; px.textContent = k.mis ? 'Choisi' : k.a ? 'Prendre' : garde.pieces >= k.prix ? `Acheter : ${k.prix}` : `${k.prix} pièces`; b.className = k.mis ? 'mis' : k.a ? 'a' : garde.pieces >= k.prix ? 'ok' : 'cher'; b.append(im, n, ...(k.poids !== undefined ? [i] : []), px);
     b.addEventListener('click', () => { if (!k.a) { if (garde.pieces < k.prix) { $('dit').textContent = `Il te manque ${k.prix - garde.pieces} pièces.`; return; } garde.pieces -= k.prix; k.achete(); k.met(); Sons.joue('coffre'); $('dit').textContent = `${k.nom} est à toi !`; } else { k.met(); $('dit').textContent = ''; } sauve(); vitrine(true); boutique(); }); return b;
   }));
 }
