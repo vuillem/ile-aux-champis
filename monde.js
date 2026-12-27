@@ -118,6 +118,9 @@ function appui(x, y, z) { // le sol sous des pieds situés à la hauteur y
   }
   support.y = best; support.objet = obj; return support;
 }
+const evase = (t, k) => 1 + (k - 1) * Math.pow(1 - t, 3) + .22 * Math.pow(t, 4); // profil d'un pied, large en bas et en haut
+const rayonPied = (g, y) => g.r * evase(Math.min(1, Math.max(0, (y - g.y) / (g.h * 1.09))), 1.5);
+const dessous = t => (1 - t) * .22 - .16 * Math.sin(t * Math.PI); // creux sous un chapeau, en part de sa hauteur
 function solide(x, y, z, saufMaison) { // un point est-il dans le décor ?
   if (y < hauteur(x, z)) return true;
   if (Monde.boite && (Math.abs(x) > Monde.boite || Math.abs(z) > Monde.boite || y > Monde.plafond)) return true;
@@ -125,24 +128,64 @@ function solide(x, y, z, saufMaison) { // un point est-il dans le décor ?
   for (const g of Monde.geants) {
     const d2 = (x - g.x) ** 2 + (z - g.z) ** 2; if (d2 > g.R * g.R) continue;
     const y0 = g.y + g.h;
-    if (y < y0 ? d2 < g.r * g.r : d2 / (g.R * g.R) + ((y - y0) / g.H) ** 2 < 1) return true;
+    if (y < y0 ? d2 < rayonPied(g, y) ** 2 || y > y0 + dessous(Math.sqrt(d2) / g.R) * g.H : d2 / (g.R * g.R) + ((y - y0) / g.H) ** 2 < 1) return true;
   }
   for (const m of Monde.maisons) {
     if (m === saufMaison) continue;
     const d = Math.hypot(x - m.x, z - m.z); if (d > 7.6) continue;
     const y0 = m.y + HAUT_MUR;
-    if (y < y0 ? Math.abs(d - MUR) < .3 && !dansPorte(m, x, z) : (d / 7.6) ** 2 + ((y - y0) / 4) ** 2 < 1) return true;
+    if (y < y0 ? d > MUR - .3 && d < MUR + .4 && !dansPorte(m, x, z) : (d / 7.6) ** 2 + ((y - y0) / 4) ** 2 < 1) return true;
   }
   return false;
 }
+function plancheEntre(x0, y0, z0, x1, y1, z1, sauf = null) { // une planche coupe-t-elle ce trait ? (sauf celles de « sauf »)
+  for (const c of Monde.constructions) {
+    if (c.par === sauf && sauf || Math.abs(c.x - x0) > Math.abs(x1 - x0) + 3 || Math.abs(c.z - z0) > Math.abs(z1 - z0) + 3) continue;
+    const [u0, v0] = local(c, x0, z0), [u1, v1] = local(c, x1, z1), p = c.type === 'rampe' ? MONTEE / COTE : 0, d0 = c.y + p * (v0 + COTE / 2), d1 = c.y + p * (v1 + COTE / 2), f0 = y0 - d0, f1 = y1 - d1;
+    if (f0 * f1 > 0 || f0 === f1) continue;
+    const t = f0 / (f0 - f1); if (Math.abs(u0 + (u1 - u0) * t) <= COTE / 2 + .05 && Math.abs(v0 + (v1 - v0) * t) <= COTE / 2 + .05) return c;
+  }
+  return null;
+}
+const rebondEn = (x, y, z, m = 0) => Monde.rebonds.find(b => { const d = ((x - b.x) ** 2 + (z - b.z) ** 2) / (b.R + m) ** 2; return d < 1 && y > b.y - .3 && y < b.y + m + 1.35 * Math.sqrt(1 - d); }); // point dans un champignon jaune
+function traitLibre(x0, y0, z0, x1, y1, z1, pas = .45) { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) / pas); for (let i = 1; i < n; i++) { const t = i / n; if (solide(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, z0 + (z1 - z0) * t)) return false; } return true; }
 function vueLibre(a, b) { // ligne de vue entre deux personnages
   const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d = Math.hypot(dx, dy, dz), n = Math.ceil(d / .9);
   for (let i = 1; i < n; i++) { const t = i / n; if (solide(a.x + dx * t, a.y + 1.2 + dy * t, a.z + dz * t)) return false; }
   return true;
 }
+/* trajets dans la maison : une grille du sol, où l'on cherche le chemin le plus court entre les meubles */
+const MAILLE = 1.6; let grilleSol = null;
+function creeGrilleSol() {
+  const n = Math.ceil(Monde.boite * 2 / MAILLE), libre = new Uint8Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i + .5) * MAILLE - Monde.boite, z = (j + .5) * MAILLE - Monde.boite; libre[j * n + i] = Math.max(Math.abs(x), Math.abs(z)) < Monde.boite - .9 && Monde.blocs.every(b => b.y0 > 1.9 || b.y1 < .9 || !dansBloc(b, x, z, .75)) ? 1 : 0; }
+  return { n, libre, blocs: Monde.blocs };
+}
+const caseDe = v => Math.floor((v + Monde.boite) / MAILLE), centreCase = i => (i + .5) * MAILLE - Monde.boite;
+function caseLibre(x, z) { // la case libre la plus proche d'un point
+  const { n, libre } = grilleSol, ci = caseDe(x), cj = caseDe(z); let best = -1, bd = 1e9;
+  for (let r = 0; r < 14 && best < 0; r++) for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) { if (i < 0 || j < 0 || i >= n || j >= n || Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r || !libre[j * n + i]) continue; const d = (centreCase(i) - x) ** 2 + (centreCase(j) - z) ** 2; if (d < bd) { bd = d; best = j * n + i; } }
+  return best;
+}
+function trajet(x0, z0, x1, z1) {
+  if (!grilleSol || grilleSol.blocs !== Monde.blocs) grilleSol = creeGrilleSol();
+  const { n, libre } = grilleSol, but = caseLibre(x1, z1), depart = caseLibre(x0, z0), T = { x: x1, z: z1, pts: null }; if (but < 0 || depart < 0) return T;
+  // on part du but : chaque case retient la suivante sur le chemin
+  const suite = new Int32Array(n * n).fill(-1), file = new Int32Array(n * n); let a = 0, f = 0; file[f++] = but; suite[but] = but;
+  while (a < f && suite[depart] < 0) { const c = file[a++], i = c % n, j = (c - i) / n; for (let k = 0; k < 8; k++) { const u = PAS8[k][0], v = PAS8[k][1], p = i + u, q = j + v; if (p < 0 || q < 0 || p >= n || q >= n) continue; const o = q * n + p; if (!libre[o] || suite[o] >= 0 || (u && v && (!libre[j * n + p] || !libre[q * n + i]))) continue; suite[o] = c; file[f++] = o; } }
+  if (suite[depart] < 0) return T;
+  T.pts = []; for (let c = depart; ; c = suite[c]) { T.pts.push([centreCase(c % n), centreCase(Math.floor(c / n))]); if (c === but) break; }
+  if (libre[caseDe(z1) * n + caseDe(x1)]) T.pts.push([x1, z1]); return T;
+}
+const PAS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+function solDegage(x0, z0, x1, z1) { const { n, libre } = grilleSol, k = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / .6); for (let i = 1; i <= k; i++) { const p = caseDe(x0 + (x1 - x0) * i / k), q = caseDe(z0 + (z1 - z0) * i / k); if (p < 0 || q < 0 || p >= n || q >= n || !libre[q * n + p]) return false; } return true; }
+function suitTrajet(T, x, z) { // le point le plus loin du trajet que l'on peut rejoindre tout droit
+  const P = T.pts; if (!P || !P.length) return null; let k = 0, bd = 1e9; for (let i = 0; i < Math.min(P.length, 12); i++) { const d = (P[i][0] - x) ** 2 + (P[i][1] - z) ** 2; if (d < bd) { bd = d; k = i; } }
+  let m = k; for (let i = k + 1; i < Math.min(P.length, k + 14); i++) if (solDegage(x, z, P[i][0], P[i][1])) m = i; if (m === k && bd < .5 && k + 1 < P.length) m = k + 1; if (k > 0) P.splice(0, k); return P[m - k];
+}
 function pousseHorsMurs(p, r) { // pieds et murs repoussent les personnages
   for (const g of Monde.geants) {
-    const dx = p.x - g.x, dz = p.z - g.z, d = Math.hypot(dx, dz), m = g.r + r;
+    const dx = p.x - g.x, dz = p.z - g.z, d = Math.hypot(dx, dz), m = rayonPied(g, Math.max(p.y, g.y + .3) + .3) + r;
     if (d < m && p.y < g.y + g.h) { const k = m / (d || .01); p.x = g.x + dx * k; p.z = g.z + dz * k; }
   }
   for (const m of Monde.maisons) {
@@ -205,8 +248,8 @@ function chapeau(R, Hc, y, couleur, dessous, taches, nb, seg = 26, fin = seg > 1
   }
   return parts;
 }
-function pied(r, h, c, evase = 1.5, seg = 14, n = 6) {
-  const pts = []; for (let i = 0; i <= n; i++) { const t = i / n; pts.push(new T.Vector2(r * (1 + (evase - 1) * Math.pow(1 - t, 3) + .22 * Math.pow(t, 4)), h * t)); }
+function pied(r, h, c, large = 1.5, seg = 14, n = 6) {
+  const pts = []; for (let i = 0; i <= n; i++) { const t = i / n; pts.push(new T.Vector2(r * evase(t, large), h * t)); }
   return P(new T.LatheGeometry(pts, seg), c);
 }
 const COULEURS = [ // chapeau, dessous, taches, pied

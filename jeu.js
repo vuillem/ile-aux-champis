@@ -213,15 +213,24 @@ function nouvellePartie() {
   // la course change un peu à chaque partie : les fausses portes sont tirées au sort
   for (const b of Monde.blocs) if (b.m && b.porte !== undefined) { b.mort = false; b.touche = null; b.m.visible = true; }
   for (const rang of [0, 1]) { const l = Monde.blocs.filter(b => b.porte === rang), k = [0, 1, 2, 3].sort(() => Math.random() - .5); l.forEach((b, i) => { b.faux = k[i] < 2; }); }
-  S.zone = { x: 0, z: 0, r: 112, phase: 0, attente: true, t: ZONES[0][0] }; prochaineZone();
+  S.zone = { x: 0, z: 0, r: 112, phase: 0, attente: true, t: ZONES[0][0], fin: finEnPiece() }; prochaineZone();
   entree.joy = null; entree.tir = entree.saut = false; aides = 0;
   $('journal').textContent = ''; $('annonce').classList.remove('la'); $('message').classList.remove('la'); $('menu').hidden = $('fin').hidden = $('pause').hidden = true; $('hud').hidden = false; mur.visible = !S.course; $('hud').classList.toggle('course', S.course); $('b-construit').hidden = S.course; S.tIcone = null; vitrine(false);
   armesHud(); garde.parties++; sauve();
 }
+function finEnPiece() { // dans la maison, la partie finit dans une des 4 pièces, loin des cloisons et là où le sol est dégagé
+  if (!Monde.boite) return null;
+  const sx = Math.random() < .5 ? -1 : 1, sz = Math.random() < .5 ? -1 : 1, l = [];
+  for (let i = 0; i < 90; i++) { const x = sx * hasard(20, 60), z = sz * hasard(20, 60); let libre = 0; for (let k = 0; k < 33; k++) { const r = k ? 2.5 * (1 + (k - 1 >> 3)) : 0, a = k * PI / 4; if (appui(x + sin(a) * r, Monde.plafond - 1, z + cos(a) * r).y < .5) libre++; } l.push({ x, z, libre }); }
+  l.sort((a, b) => b.libre - a.libre); return l[Math.random() * 6 | 0];
+}
 function prochaineZone() {
-  const z = S.zone, r = ZONES[z.phase][2], a = Math.random() * 6.283, d = Math.random() * max(0, min(z.r - r, 45)) * .8, zoneLibre = (x, y) => !Monde.boite || r > 30 || Monde.blocs.every(b => b.y0 > 3 || hypot(max(0, abs(x - b.x) - (b.r || b.hx)), max(0, abs(y - b.z) - (b.r || b.hz))) > 5);
-  z.nx = z.x + sin(a) * d; z.nz = z.z + cos(a) * d; const k = hypot(z.nx, z.nz); if (k > 70) { z.nx *= 70 / k; z.nz *= 70 / k; }
-  for (let i = 0; i < 200 && !zoneLibre(z.nx, z.nz); i++) { const a2 = Math.random() * 6.283, d2 = Math.random() * max(12, z.r - r); z.nx = min(68, max(-68, z.x + sin(a2) * d2)); z.nz = min(68, max(-68, z.z + cos(a2) * d2)); }
+  const z = S.zone, r = ZONES[z.phase][2], marge = max(0, z.r - r), a = Math.random() * 6.283;
+  if (z.fin) { // le nouveau cercle tient dans l'ancien et se rapproche de la pièce finale
+    const d = Math.random() * min(6, r * .3); const dx = z.fin.x + sin(a) * d - z.x, dz = z.fin.z + cos(a) * d - z.z, k = min(1, marge / (hypot(dx, dz) || 1)); z.nx = z.x + dx * k; z.nz = z.z + dz * k;
+  } else {
+    const d = Math.random() * min(marge, 45) * .8; z.nx = z.x + sin(a) * d; z.nz = z.z + cos(a) * d; const k = hypot(z.nx, z.nz); if (k > 70) { z.nx *= 70 / k; z.nz *= 70 / k; }
+  }
   z.nr = r; z.ox = z.x; z.oz = z.z; z.or = z.r;
 }
 function majZone(dt) {
@@ -354,7 +363,7 @@ const geoAbeille = fusion([P(PETITE, '#ffd23c', 0, 0, 0, .8, .75, 1.1), P(TUBE, 
 const matConfettis = ['#ff6fae', '#ffd23c', '#4fd8ff', '#8ed957'].map(c => new T.MeshBasicMaterial({ color: c }));
 function tire(p, dx, dy, dz) { // direction unitaire
   const w = ARMES[p.choix]; if (p.recharge > 0 || p.plane) return; p.recharge = w.cadence;
-  const ox = p.x + sin(p.a) * .7 - cos(p.a) * .4, oz = p.z + cos(p.a) * .7 + sin(p.a) * .4, oy = p.y + 1.2;
+  let ox = p.x + sin(p.a) * .7 - cos(p.a) * .4, oz = p.z + cos(p.a) * .7 + sin(p.a) * .4; const oy = p.y + 1.2; if (!traitLibre(p.x, oy, p.z, ox + sin(p.a) * .15, oy, oz + cos(p.a) * .15, .12)) { ox = p.x; oz = p.z; } // collé à un mur, le tir part du corps
   const mat = matTirs[p.choix] || (matTirs[p.choix] = ['tartes', 'ballons', 'ressort', 'abeilles', 'ventouses'].includes(p.choix) ? matCouleurs : new T.MeshBasicMaterial({ color: w.couleur, transparent: p.choix === 'bulles', opacity: .85 }));
   for (let i = 0; i < (w.plombs || 1); i++) {
     if (S.tirs.length > 150) break;
@@ -364,19 +373,19 @@ function tire(p, dx, dy, dz) { // direction unitaire
   p.recul = .12; Sons.joue(p.choix, p.humain ? 1 : attenue(p) * .6);
 }
 function blesse(v, d, par, x, y, z) {
-  if (!v.vivant || S.etat !== 'jeu') return; if (par && !par.humain && v.humain) d *= S.niveau.degats; else if (par && !par.humain) d *= ENTRE_BOTS;
+  if (!v.vivant || S.etat !== 'jeu') return; const soi = par === v; if (soi) par = null; else if (par && !par.humain && v.humain) d *= S.niveau.degats; else if (par && !par.humain) d *= ENTRE_BOTS;
   const b = min(v.bouclier, d); v.bouclier -= b; v.pv -= d - b; v.flash = .15;
   if (par) { v.ia.agresseur = par; v.ia.tAgr = 3; }
   if (par && par.humain) { chiffre(v, Math.round(d), b > 0); Sons.joue('touche'); }
   if (v.humain) { Sons.joue('aie'); $('rouge').style.opacity = .8; if (par) S.fleche = { par, t: 1.2 }; }
   if (S.course && par && !(v.sonne > 0)) { const x2 = v.x - par.x, z2 = v.z - par.z, n = hypot(x2, z2) || 1; v.kx += x2 / n * 1.6; v.kz += z2 / n * 1.6; }
-  if (v.pv <= 0) { if (S.course) { if (par) par.score++; if (par && par.humain) annonce(`${v.nom} repart en arrière !`); renait(v); } else elimine(v, par); }
+  if (v.pv <= 0) { if (S.course) { if (par) par.score++; if (par && par.humain) annonce(`${v.nom} repart en arrière !`); renait(v); } else elimine(v, par, soi); }
 }
-function elimine(v, par) {
+function elimine(v, par, soi = false) {
   v.vivant = false; v.pv = 0; v.fin = 2.2; v.bulle = new T.Mesh(geoBulle, matBulle); scene.add(v.bulle); v.para.visible = false; v.M.arme.visible = false;
   eclat(v.x, v.y + 1, v.z, [v.couleur, '#ffffff', '#ffe46b'], 20, 6, .22, .9); Sons.joue('dodo', v.humain ? 1 : attenue(v));
   if (par) par.score++; const reste = S.persos.filter(p => p.vivant).length;
-  journal(par ? `${par.nom === 'Toi' ? 'Tu as' : par.nom + ' a'} envoyé ${v.humain ? 'ton perso' : v.nom} au dodo` : `${v.humain ? 'Tu es resté' : v.nom + ' est resté'} dans la brume`, par && par.humain);
+  journal(soi ? (v.humain ? 'Tu as été pris dans ton explosion' : `${v.nom} a été pris dans son explosion`) : par ? `${par.nom === 'Toi' ? 'Tu as' : par.nom + ' a'} envoyé ${v.humain ? 'ton perso' : v.nom} au dodo` : `${v.humain ? 'Tu es resté' : v.nom + ' est resté'} dans la brume`, par && par.humain);
   if (par && par.humain) annonce(`${v.nom} fait dodo !`);
   if (!v.humain) { creeCoffre(v.x, appui(v.x, v.y + .5, v.z).y, v.z, 0, true).pour = par && par.humain ? par : null; laisseArmes(v, par); }
   if (v.humain) finit(reste + 1); else if (reste === 1 && S.moi.vivant) finit(1);
@@ -385,12 +394,23 @@ function finit(place) {
   if (S.finie) return; S.finie = place === 1 ? 2.6 : 1.8; S.place = place;
   if (place === 1) { garde.victoires++; sauve(); Sons.joue('gagne'); annonce('Victoire !'); } else Sons.joue('perdu');
 }
-function explose(t) {
+const SOUFFLE_SOI = { facile: .3, normal: .45, costaud: .6 }; // part des dégâts que reçoit celui qui a tiré
+function explose(t) { // le souffle ne traverse pas le décor, et une planche en arrête une bonne partie ; celui qui a tiré est touché aussi
   eclat(t.x, t.y, t.z, ['#ff8fc0', '#fff3d6', '#f0563f'], 22, 7, .28); Sons.joue('splash', attenue(t));
-  for (const p of S.persos) if (p.vivant && p !== t.par) { const d = hypot(p.x - t.x, p.y + .9 - t.y, p.z - t.z); if (d < t.w.splash) { blesse(p, t.w.degats * (1 - .55 * d / t.w.splash), t.par); p.vy = max(p.vy, 5); p.sol = false; } }
-  for (const c of Monde.constructions.slice()) if (c.par !== t.par && hypot(c.x - t.x, c.y - t.y, c.z - t.z) < 4.5) abime(c, 45);
+  for (const p of S.persos) if (p.vivant && !p.plane) {
+    const d = hypot(p.x - t.x, p.y + .9 - t.y, p.z - t.z); if (d >= t.w.splash) continue;
+    if (d > .8 && !traitLibre(t.x, t.y, t.z, p.x, p.y + .9, p.z, .3) && !traitLibre(t.x, t.y, t.z, p.x, p.y + 1.6, p.z, .3)) continue;
+    const abri = plancheEntre(t.x, t.y, t.z, p.x, p.y + .9, p.z) ? .35 : 1, moi = p === t.par ? SOUFFLE_SOI[garde.niveau] : 1;
+    blesse(p, t.w.degats * (1 - .55 * d / t.w.splash) * abri * moi, t.par); if (!p.vivant) continue; p.vy = max(p.vy, p === t.par ? 7 : 5); p.sol = false; p.support = null;
+  }
+  for (const c of Monde.constructions.slice()) if ((c.par !== t.par || c === t.touche) && hypot(c.x - t.x, c.y - t.y, c.z - t.z) < 4.5) abime(c, 45);
 }
 function abime(c, d) { c.pv -= d; c.mat.color.setScalar(.45 + .55 * max(0, c.pv / PV_PLANCHE)); if (c.pv <= 0) detruit(c); }
+function heurteDecor(t) { // obstacles mobiles de la course : boules, marteaux, barres
+  const m = t.w.taille * .6;
+  return Monde.obstacles.some(o => { if (o.type === 'boule') return hypot(t.x - o.x, t.y - o.by, t.z - o.bz) < o.r + m; if (o.type === 'marteau') return hypot(t.x - o.bx, t.y - o.by, t.z - o.z) < o.r + m; if (o.type !== 'barre' || abs(t.y - o.y) > .5 + m) return false;
+    const dx = t.x - o.x, dz = t.z - o.z; for (let k = 0; k < o.bras; k++) { const a = o.a + k * 2 * PI / o.bras, l = dx * sin(a) + dz * cos(a), q = dx * cos(a) - dz * sin(a); if (l > 0 && l < o.L && abs(q) < .45 + m) return true; } return false; });
+}
 function majTirs(dt) {
   for (let i = S.tirs.length - 1; i >= 0; i--) {
     const t = S.tirs[i], n = Math.ceil(hypot(t.vx, t.vy, t.vz) * dt / .5), h = dt / n; let fini = false;
@@ -398,19 +418,26 @@ function majTirs(dt) {
       const px = t.x, py = t.y, pz = t.z; if (t.w.chute) t.vy -= t.w.chute * h;
       if (t.but && t.but.vivant && t.d > 1.5) { const ex = t.but.x - t.x, ey = t.but.y + 1 - t.y, ez = t.but.z - t.z, e = hypot(ex, ey, ez) || 1, k = min(1, t.w.guide * h), v = t.w.vitesse; t.vx += (ex / e * v - t.vx) * k; t.vy += (ey / e * v - t.vy) * k; t.vz += (ez / e * v - t.vz) * k; }
       t.x += t.vx * h; t.y += t.vy * h; t.z += t.vz * h; t.d += hypot(t.vx, t.vz) * h;
+      const boum = !!t.w.splash, coussin = !fini && rebondEn(t.x, t.y, t.z, boum ? t.w.taille * .6 : 0);
       if (t.d > t.w.portee) fini = true;
-      else if (solide(t.x, t.y, t.z)) {
-        if (!t.vie) fini = true; else { // le ballon rebondit
-          const sousPied = !solide(t.x, py, t.z); t.x = px; t.y = py; t.z = pz; if (sousPied) { t.vy *= -.62; t.vx *= .8; t.vz *= .8; } else { t.vx *= -.55; t.vz *= -.55; } break;
+      else if (coussin) { // champignon jaune : les explosifs rebondissent, comme les personnages
+        if (!boum || (t.sauts = (t.sauts || 0) + 1) > 5) fini = true; else { const b = coussin, dx = t.x - b.x, dz = t.z - b.z, n = hypot(dx, dz) || 1, bord = py < b.y + .5; t.x = px; t.y = max(py, bord ? py : b.y + 1.35 * Math.sqrt(max(0, 1 - (n / b.R) ** 2)) + .3); t.z = pz; if (bord && t.vx * dx + t.vz * dz < 0) { const s = (t.vx * dx + t.vz * dz) / n * 1.6; t.vx -= dx / n * s; t.vz -= dz / n * s; } t.vy = max(abs(t.vy) * .9, Math.sqrt(2 * t.w.chute * 6)); b.anim = 1; Sons.joue('boing', attenue(t)); eclat(b.x, b.y + 1.3, b.z, ['#ffe14d', '#ff7a4d'], 6, 4); break; }
+      }
+      else if (solide(t.x, t.y, t.z) || (boum && heurteDecor(t))) {
+        if (!t.vie) { fini = true; t.x = px; t.y = py; t.z = pz; } else { // le ballon rebondit sur la face touchée
+          const enY = solide(px, t.y, pz), enX = solide(t.x, py, pz), enZ = solide(px, py, t.z), rien = !enX && !enY && !enZ; t.x = px; t.y = py; t.z = pz;
+          if (enY || rien) { t.vy *= -.62; t.vx *= .8; t.vz *= .8; } if (enX || rien) t.vx *= -.6; if (enZ || rien) t.vz *= -.6; break;
         }
       }
       if (!fini) for (const p of S.persos) { // capsule du personnage
         if (!p.vivant || p === t.par) continue; const y = min(max(t.y, p.y + .4), p.y + 1.6);
         if ((p.x - t.x) ** 2 + (y - t.y) ** 2 + (p.z - t.z) ** 2 < (t.par.humain ? .72 : .55) ** 2) { fini = true; if (!t.w.splash) { blesse(p, t.w.degats, t.par); if (p.vivant && t.w.gele) { if (p.humain && !(p.gele > 0)) message('Gelé ! Tu es ralenti.', 1.4); p.gele = t.w.gele; } if (p.vivant && t.w.pousse) choc(p, t.vx, t.vz, t.w.pousse, 7); eclat(t.x, t.y, t.z, t.w.couleur, 5, 3, .12, .4); } break; }
       }
-      if (!fini) for (const c of Monde.constructions) { // on traverse ses propres planches
-        if (c.par === t.par) continue; const a = dessusConstruction(c, px, pz), b = dessusConstruction(c, t.x, t.z);
-        if (a !== null && b !== null && (py - a) * (t.y - b) <= 0) { fini = true; if (!t.w.splash) abime(c, t.w.degats); eclat(t.x, t.y, t.z, '#eeb673', 4, 3, .12, .4); break; }
+      if (!fini) { // on tire à travers ses propres planches, sauf avec un explosif
+        const c = plancheEntre(px, py, pz, t.x, t.y, t.z, boum ? null : t.par);
+        if (c) { t.x = px; t.y = py; t.z = pz; eclat(t.x, t.y, t.z, '#eeb673', 4, 3, .12, .4);
+          if (t.vie) { const pente = c.type === 'rampe' ? MONTEE / COTE : 0, l = hypot(1, pente), nx = -sin(c.a) * pente / l, ny = 1 / l, nz = -cos(c.a) * pente / l, v = t.vx * nx + t.vy * ny + t.vz * nz; t.vx = (t.vx - 1.6 * v * nx) * .85; t.vy = (t.vy - 1.6 * v * ny) * .95; t.vz = (t.vz - 1.6 * v * nz) * .85; break; }
+          fini = true; t.touche = c; if (!boum) abime(c, t.w.degats); }
       }
     }
     if (t.vie && !fini && (t.vie -= dt) <= 0) fini = true;
@@ -458,13 +485,13 @@ function pense(b, dt) {
     for (const p of S.persos) {
       if (p === b || !p.vivant || p.plane || S.temps < TREVE) continue; let d = hypot(p.x - b.x, p.y - b.y, p.z - b.z); if (d > 28) continue;
       if (p.humain) { if (S.temps < S.niveau.repit) continue; if (avant !== p && S.persos.filter(o => o.vivant && o.ia.cible === p).length >= S.niveau.surJoueur && I.agresseur !== p) continue; }
-      if (I.tAgr > 0 && I.agresseur === p) d -= 12; if (p === avant) d -= 5; if (d < score && vueLibre(b, p)) { score = d; choix = p; }
+      if (I.tAgr > 0 && I.agresseur === p) d -= 12; if (p === avant) d -= 5; if (d < score && vueLibre(b, p)) { if (!plancheEntre(b.x, b.y + 1.4, b.z, p.x, p.y + 1.3, p.z, b)) { if (p === avant) I.vuA = S.temps; } else if (p !== avant || S.temps - (I.vuA || 0) > 2.5) continue; score = d; choix = p; } // caché derrière une planche : oublié après 2,5 s
     }
-    if (choix !== avant) I.vu = 0; I.cible = choix;
+    if (choix !== avant) { I.vu = 0; I.vuA = S.temps; } I.cible = choix;
     if (Math.random() < .12) I.cote *= -1;
     // meilleure arme pour la distance
     if (!choix && C.anticipe) b.choix = b.armes.slice().sort((m, n) => (ARMES[n].allure || 1) - (ARMES[m].allure || 1))[0]; // le stratège court avec son arme la plus légère
-    if (choix) { const d = hypot(choix.x - b.x, choix.z - b.z); b.choix = b.armes.slice().sort((m, n) => abs(ARMES[m].pref - d) - abs(ARMES[n].pref - d) + (m === 'bulles' ? 3 : 0) - (n === 'bulles' ? 3 : 0))[0]; }
+    if (choix) { const d = hypot(choix.x - b.x, choix.z - b.z); b.choix = b.armes.filter(a => !ARMES[a].splash || d > ARMES[a].splash + 1.5 || b.armes.every(x => ARMES[x].splash)).sort((m, n) => abs(ARMES[m].pref - d) - abs(ARMES[n].pref - d) + (m === 'bulles' ? 3 : 0) - (n === 'bulles' ? 3 : 0))[0]; }
     const loin = (x, z2) => hypot(x - z.nx, z2 - z.nz) > max(z.nr, 3) * .85;
     if (!I.but || I.but.ouvert || (I.but.g && !coffrePermis(I.but, b)) || hypot(I.but.x - b.x, I.but.z - b.z) < 2 || loin(I.but.x, I.but.z)) {
       let best = null, bd = 55; if (z.phase < 3) for (const c of S.coffres) { const d = hypot(c.x - b.x, c.z - b.z) + abs(c.y - b.y) * 3; if (!c.ouvert && coffrePermis(c, b) && c.y - b.y < (Monde.boite ? 2 : 99) && d < bd && !loin(c.x, c.z)) { bd = d; best = c; } }
@@ -486,7 +513,12 @@ function pense(b, dt) {
   // passer par la porte pour entrer ou sortir d'une maison
   const ici = maisonIci(b.x, b.z, MUR + .2), la = maisonIci(gx, gz), m = ici !== la ? (la || ici) : null;
   if (m && b.y < m.y + 3) { const bon = dansPorte(m, b.x, b.z, .12); if (!bon || (ici && hypot(b.x - m.x, b.z - m.z) < 7)) { const r = ici ? 8 : bon ? 0 : 8.5; gx = m.x + sin(m.porte) * r; gz = m.z + cos(m.porte) * r; } }
-  if (Monde.boite) { // changer de pièce par les grandes ouvertures
+  let guide = false;
+  if (Monde.boite && b.y < 1.5 && !b.plane) { // dans la maison, suivre un vrai trajet entre les meubles et par les ouvertures
+    if (!I.trajet || !(I.trajetT > S.temps) || hypot(I.trajet.x - gx, I.trajet.z - gz) > 4) { I.trajet = trajet(b.x, b.z, gx, gz); I.trajetT = S.temps + hasard(.9, 1.3); }
+    const s = suitTrajet(I.trajet, b.x, b.z); if (s) { [gx, gz] = s; guide = true; }
+  }
+  if (Monde.boite && !guide) { // en hauteur : viser les grandes ouvertures entre les pièces
     const sx = b.x < 0 ? -1 : 1, sz = b.z < 0 ? -1 : 1, tx = gx < 0 ? -1 : 1, tz = gz < 0 ? -1 : 1;
     if (sx !== tx) { const ok = abs(b.z - sz * 40) < 9; gz = sz * 40; gx = ok ? tx * 4 : sx * 6; } else if (sz !== tz) { const ok = abs(b.x - sx * 40) < 9; gx = sx * 40; gz = ok ? tz * 4 : sz * 6; }
   }
@@ -503,7 +535,7 @@ function pense(b, dt) {
     if (!I.tour && Math.random() < dt * .35) saute(b);
   } else if (dx || dz) b.a += ecart(Math.atan2(dx, dz), b.a) * min(1, dt * 8);
   const tour = I.tour && suitTour(b, dt); if (tour) { [dx, dz] = tour; I.coince = 0; } else if (I.devie > 0) { dx = sin(I.angle); dz = cos(I.angle); }
-  if (Monde.boite && !tour && !b.plane && (dx || dz)) { // longer les meubles
+  if (Monde.boite && !tour && !b.plane && (dx || dz) && !(guide && !(c && !urgent) && !(I.devie > 0))) { // longer les meubles
     I.contour -= dt; const a0 = Math.atan2(dx, dz), l = hypot(dx, dz), bloque = a => solide(b.x + sin(a) * 1.7, b.y + 1, b.z + cos(a) * 1.7);
     if (I.contour > 0 && !bloque(I.angleC)) { dx = sin(I.angleC) * l; dz = cos(I.angleC) * l; }
     else if (bloque(a0)) { if (!solide(b.x + sin(a0) * 1.7, b.y + 2.4, b.z + cos(a0) * 1.7)) saute(b); else { if (!(I.memoire > S.temps)) I.sens = Math.random() < .5 ? 1 : -1; I.memoire = S.temps + 3; for (let k = 1; k < 7; k++) { const a = a0 + I.sens * k * .5; if (!bloque(a)) { I.angleC = a; I.contour = .3; dx = sin(a) * l; dz = cos(a) * l; break; } } } }
@@ -514,9 +546,10 @@ function pense(b, dt) {
 /* ---------- joueur ---------- */
 const entree = { joy: null, jx: 0, jy: 0, regard: null, tir: false, saut: false, touches: {} };
 const direction = (a, h) => [sin(a) * cos(h), sin(h), cos(a) * cos(h)];
+const visible = e => { const c = camera.position; return [1.5, .8].some(h => !plancheEntre(c.x, c.y, c.z, e.x, e.y + h, e.z) && traitLibre(c.x, c.y, c.z, e.x, e.y + h, e.z, .8)); }; // la tête ou le corps, vus de la caméra
 function viseCible(p) { // aide à la visée : l'adversaire visible le plus proche du centre
   const w = ARMES[p.choix]; let best = null, ba = S.niveau.aide; const [dx, dy, dz] = direction(p.a, p.pitch);
-  for (const e of S.persos) { if (e === p || !e.vivant) continue; const x = e.x - p.x, y = e.y - p.y - .4, z = e.z - p.z, d = hypot(x, y, z); if (d > w.portee * .95) continue; const a = Math.acos(min(1, (x * dx + y * dy + z * dz) / d)) * (d < 6 ? .6 : 1); if (a < ba && vueLibre(p, e)) { ba = a; best = e; } }
+  for (const e of S.persos) { if (e === p || !e.vivant) continue; const x = e.x - p.x, y = e.y - p.y - .4, z = e.z - p.z, d = hypot(x, y, z); if (d > w.portee * .95) continue; const a = Math.acos(min(1, (x * dx + y * dy + z * dz) / d)) * (d < 6 ? .6 : 1); if (a < ba && vueLibre(p, e) && (p.auto || visible(e))) { ba = a; best = e; } }
   return best;
 }
 function joue(p, dt) {
@@ -596,11 +629,18 @@ function placeCamera(dt, t) {
   }
   const dans = maisonIci(p.x, p.z, MUR + .4), maison = dans && p.y < dans.y + HAUT_MUR ? dans : null;
   if (maison !== cacheeAvant) { for (const m of [cacheeAvant, maison]) if (m) { const c = m === maison; m.toit.visible = !c; m.matMur.opacity = c ? .3 : 1; m.matMur.depthWrite = !c; } cacheeAvant = maison; }
-  const [dx, dy, dz] = direction(p.a, p.pitch), dist = p.plane ? 9.5 : 6.2, ox = p.x - cos(p.a) * .9, oy = p.y + 1.95, oz = p.z + sin(p.a) * .9; let k = 0;
-  for (let i = 1; i <= 16; i++) { const d = dist * i / 16; if (solide(ox - dx * d, oy - dy * d + .25, oz - dz * d, maison)) break; k = d; } k = max(k - .25, .6);
-  S.cam = k < (S.cam || dist) ? k : S.cam + (k - S.cam) * min(1, dt * 5);
-  camera.position.set(ox - dx * S.cam, max(oy - dy * S.cam + .3, hauteur(ox - dx * S.cam, oz - dz * S.cam) + .3), oz - dz * S.cam); camera.lookAt(ox + dx * 30, oy + dy * 30 + .3, oz + dz * 30); p.modele.visible = S.cam > 1.3; centreOmbre(p.x + dx * 12, p.y, p.z + dz * 12);
+  // la caméra recule depuis l'épaule tant que la place est libre autour d'elle et qu'elle voit la tête du personnage
+  const [dx, dy, dz] = direction(p.a, p.pitch), dist = p.plane ? 9.5 : 6.2, cx0 = -cos(p.a), cz0 = sin(p.a), oy = p.y + 1.95, ty = p.y + 1.65; let e = 0;
+  for (let l = .15; l <= .91 && !encombre(p.x + cx0 * l, oy, p.z + cz0 * l, maison) && !plancheEntre(p.x, oy, p.z, p.x + cx0 * (l + .2), oy, p.z + cz0 * (l + .2)); l += .15) e = l;
+  S.epaule = S.epaule === undefined || e < S.epaule ? e : S.epaule + (e - S.epaule) * min(1, dt * 6); const ox = p.x + cx0 * S.epaule, oz = p.z + cz0 * S.epaule;
+  const place = d => { const x = ox - dx * d, z = oz - dz * d; return [x, max(oy - dy * d + .3 * min(1, d / 2), hauteur(x, z) + .4), z]; }; let k = 0;
+  for (let d = .2; d <= dist + .01; d += .2) { const [x, y, z] = place(d), [x2, y2, z2] = place(d + .3); if (encombre(x, y, z, maison) || plancheEntre(ox, oy, oz, x2, y2, z2)) break; if (!plancheEntre(p.x, ty, p.z, x, y, z) && voitTete(p, x, y, z, ty, maison)) k = d; }
+  S.cam = !(S.cam >= 0) || k < S.cam ? k : S.cam + (k - S.cam) * min(1, dt * 5);
+  camera.position.set(...place(S.cam)); camera.lookAt(ox + dx * 30, oy + dy * 30 + .3, oz + dz * 30); p.modele.visible = S.cam > 1.3; centreOmbre(p.x + dx * 12, p.y, p.z + dz * 12);
 }
+const VOISINS = [[0, 0, 0], [.3, 0, 0], [-.3, 0, 0], [0, 0, .3], [0, 0, -.3], [0, .3, 0], [0, -.3, 0]];
+const encombre = (x, y, z, sauf) => VOISINS.some(([a, b, c]) => solide(x + a, y + b, z + c, sauf)) || !!rebondEn(x, y, z, .3) || Monde.obstacles.some(o => o.type === 'boule' && hypot(x - o.x, y - o.by, z - o.bz) < o.r + .3);
+function voitTete(p, x, y, z, ty, sauf) { const n = Math.ceil(hypot(p.x - x, ty - y, p.z - z) / .3); for (let i = 1; i < n; i++) { const t = i / n; if (solide(x + (p.x - x) * t, y + (ty - y) * t, z + (p.z - z) * t, sauf)) return false; } return true; }
 function centreOmbre(x, y, z) { soleil.target.position.set(Math.round(x), y, Math.round(z)); soleil.position.set(soleil.target.position.x + 34, y + 60, soleil.target.position.z + 22); }
 
 /* ---------- affichage ---------- */
@@ -755,5 +795,5 @@ function dessine(dt, t) {
 }
 entree.apercu = 0; photographie(ORDRE_ARMES.map(a => { const g = new T.Group(), m = new T.Mesh(geoArmes[a], matDouble), b = new T.Box3().setFromBufferAttribute(geoArmes[a].attributes.position), c = b.getCenter(new T.Vector3()), l = b.getSize(new T.Vector3()); m.position.copy(c).negate(); g.add(m); g.rotation.set(.18, PI / 2 + .35, 0, 'XYZ'); return [a, g, max(l.y, l.z) * 2.15 + .25, 0]; }));
 changeCarte(garde.carte); vitrine(true); affNiveau(); $('jouer').disabled = false; $('jouer').textContent = 'Jouer'; requestAnimationFrame(image);
-window.__jeu = { tire, poseArme, laisseArmes, coffrePermis, S, Monde, garde, entree, avance, dessine, nouvellePartie, construit, plan, camera, soleil, rendu, scene, vitrine, changeCarte, choisitCarte, SKINS, ARMES, codeSauvegarde, restaure, boutique, tireCoffres };
+window.__jeu = { tire, viseCible, poseArme, laisseArmes, coffrePermis, S, Monde, garde, entree, avance, dessine, nouvellePartie, construit, plan, camera, soleil, rendu, scene, vitrine, changeCarte, choisitCarte, SKINS, ARMES, codeSauvegarde, restaure, boutique, tireCoffres };
 }
