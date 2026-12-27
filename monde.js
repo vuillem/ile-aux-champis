@@ -1,6 +1,6 @@
 'use strict';
-// Le monde : relief, champignons, maisons, eau. Une seule carte, toujours la même,
-// pour que le joueur apprenne à la connaître.
+// Outils communs à toutes les cartes (collisions, formes) et première carte, l'île.
+// Les cartes sont toujours les mêmes, pour que le joueur apprenne à les connaître.
 // Convention d'angle partout : avant = (sin a, cos a) sur (x, z).
 const RAYON_ILE = 108, TAILLE = 260, PAS = 2, N = TAILLE / PAS;
 const lisse = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
@@ -24,9 +24,10 @@ function relief(x, z) {
   return -5 + lisse(124, 96, r) * (h + 5);
 }
 
-const Monde = { maisons: [], geants: [], rebonds: [], coffresFixes: [], constructions: [] };
+const Monde = { maisons: [], geants: [], rebonds: [], coffresFixes: [], constructions: [], blocs: [], grille: new Map(), mobiles: [], obstacles: [] }; // carte en cours, voir chargeCarte
 const H = new Float32Array((N + 1) * (N + 1));
 function hauteur(x, z) {
+  if (Monde.plat !== undefined) return Monde.plat;
   let gx = (x + TAILLE / 2) / PAS, gz = (z + TAILLE / 2) / PAS;
   gx = Math.min(N - .001, Math.max(0, gx)); gz = Math.min(N - .001, Math.max(0, gz));
   const i = gx | 0, j = gz | 0, u = gx - i, v = gz - j, k = j * (N + 1) + i;
@@ -36,7 +37,7 @@ function hauteur(x, z) {
 
 /* ---------- placement ---------- */
 const MUR = 5, HAUT_MUR = 4.6, PORTE = .46; // rayon des murs, hauteur, demi-angle de la porte
-{
+function placeIle() {
   Monde.geants.push({ x: 0, z: 0, r: 3.4, h: 17, R: 17, H: 7, v: 0, mega: true });
   let garde = 0;
   while (Monde.maisons.length < 10 && garde++ < 5000) {
@@ -86,6 +87,15 @@ function dessusConstruction(c, x, z) { // hauteur de la surface, ou null en deho
   return c.type === 'rampe' ? c.y + MONTEE * (v + COTE / 2) / COTE : c.y;
 }
 
+/* ---------- blocs : boîtes droites ou cylindres (r), sur lesquels on peut monter ---------- */
+const CASE = 8, cle = (x, z) => Math.floor(x / CASE) * 4096 + Math.floor(z / CASE), RIEN = [];
+const dansBloc = (b, x, z, m) => b.r ? (x - b.x) ** 2 + (z - b.z) ** 2 < (b.r + m) ** 2 : Math.abs(x - b.x) < b.hx + m && Math.abs(z - b.z) < b.hz + m;
+function rangeBlocs() { // chaque bloc est inscrit dans les cases qu'il touche ; les blocs mobiles, sur toute leur course
+  Monde.grille.clear();
+  for (const b of Monde.blocs) { const mx = (b.r || b.hx) + 1 + (b.ampl || 0), mz = (b.r || b.hz) + 1; for (let i = Math.floor((b.x - mx) / CASE); i <= Math.floor((b.x + mx) / CASE); i++) for (let j = Math.floor((b.z - mz) / CASE); j <= Math.floor((b.z + mz) / CASE); j++) { const k = i * 4096 + j; if (!Monde.grille.has(k)) Monde.grille.set(k, []); Monde.grille.get(k).push(b); } }
+}
+const blocsPres = (x, z) => Monde.grille.get(cle(x, z)) || RIEN;
+
 /* ---------- questions physiques ---------- */
 const support = { y: 0, objet: null };
 function appui(x, y, z) { // le sol sous des pieds situés à la hauteur y
@@ -100,6 +110,7 @@ function appui(x, y, z) { // le sol sous des pieds situés à la hauteur y
     const t = m.y + HAUT_MUR + 4 * Math.sqrt(1 - (d / 7.6) ** 2);
     if (t > best && y >= t - .8) { best = t; obj = m; }
   }
+  for (const b of blocsPres(x, z)) if (!b.mort && b.y1 > best && y >= b.y1 - .8 && dansBloc(b, x, z, .12)) { best = b.y1; obj = b; }
   for (const c of Monde.constructions) {
     const t = dessusConstruction(c, x, z);
     if (t !== null && t > best && y >= t - .8) { best = t; obj = c; }
@@ -108,6 +119,8 @@ function appui(x, y, z) { // le sol sous des pieds situés à la hauteur y
 }
 function solide(x, y, z, saufMaison) { // un point est-il dans le décor ?
   if (y < hauteur(x, z)) return true;
+  if (Monde.boite && (Math.abs(x) > Monde.boite || Math.abs(z) > Monde.boite || y > Monde.plafond)) return true;
+  for (const b of blocsPres(x, z)) if (!b.mort && y > b.y0 && y < b.y1 && dansBloc(b, x, z, 0)) return true;
   for (const g of Monde.geants) {
     const d2 = (x - g.x) ** 2 + (z - g.z) ** 2; if (d2 > g.R * g.R) continue;
     const y0 = g.y + g.h;
@@ -136,6 +149,15 @@ function pousseHorsMurs(p, r) { // pieds et murs repoussent les personnages
     if (Math.abs(d - MUR) > r + .3 || p.y > m.y + HAUT_MUR || p.y < m.y - 2 || dansPorte(m, p.x, p.z, .06)) continue;
     const k = (d < MUR ? MUR - r - .3 : MUR + r + .3) / (d || .01); p.x = m.x + dx * k; p.z = m.z + dz * k;
   }
+  for (const b of blocsPres(p.x, p.z)) {
+    if (b.mort || p.y >= b.y1 - .75 || p.y + 1.7 <= b.y0 || !dansBloc(b, p.x, p.z, r)) continue;
+    if (b.faux) { b.touche = p; continue; } // fausse porte : elle éclate
+    const dx = p.x - b.x, dz = p.z - b.z;
+    if (b.r) { const d = Math.hypot(dx, dz) || .01, k = (b.r + r) / d; p.x = b.x + dx * k; p.z = b.z + dz * k; continue; }
+    const ex = b.hx + r - Math.abs(dx), ez = b.hz + r - Math.abs(dz); if (ex < ez) p.x += dx < 0 ? -ex : ex; else p.z += dz < 0 ? -ez : ez;
+  }
+  if (Monde.boite) { const m = Monde.boite - r - .3; p.x = Math.min(m, Math.max(-m, p.x)); p.z = Math.min(m, Math.max(-m, p.z)); return; }
+  if (Monde.parcours) return;
   const d = Math.hypot(p.x, p.z); if (d > RAYON_ILE) { p.x *= RAYON_ILE / d; p.z *= RAYON_ILE / d; }
 }
 
@@ -190,6 +212,11 @@ const COULEURS = [ // chapeau, dessous, taches, pied
   ['#f0563f', '#ffd9a6', '#fff3d6', '#fff0d2'], ['#17a7a0', '#c9f2dc', '#ffe46b', '#fdeccb'], ['#ff9b2f', '#ffe7b0', '#fff6dd', '#ffe9cc'],
   ['#d9418c', '#ffd0dc', '#ffe9f0', '#fff0dc'], ['#6a57c9', '#d9d2ff', '#8ff0e0', '#efe6ff']];
 
+let geoRebond;
+function creeRebonds(groupe) {
+  geoRebond = geoRebond || fusion([pied(.55, .75, '#fff0d2', 1.3), ...chapeau(1.7, .65, .6, '#ffe14d', '#fff3c0', '#ff7a4d', 9, 22), P(new T.TorusGeometry(1.1, .09, 6, 22), '#ff7a4d', 0, 1.12, 0, 1, 1, 1, Math.PI / 2)]);
+  Monde.maillesRebond = Monde.rebonds.map(b => { const o = new T.Mesh(geoRebond, matCouleurs); o.position.set(b.x, b.y, b.z); o.castShadow = true; groupe.add(o); return o; });
+}
 function creeDecor(scene) {
   // relief
   const pos = [], col = [], idx = [], c = new T.Color(), herbe = new T.Color('#5dbb52'), mousse = new T.Color('#2f9a6b'), clair = new T.Color('#b5d94c'), sable = new T.Color('#ffdf9a'), terre = new T.Color('#e5b06c');
@@ -222,10 +249,7 @@ function creeDecor(scene) {
     instances(fusion([pied(.85, 6.8, K[3]), ...chapeau(4.3, 2.6, 6.2, K[0], K[1], K[2], 12)]), l, true, matDouble);
   }
   // champignons-trampolines
-  Monde.maillesRebond = Monde.rebonds.map(b => {
-    const o = new T.Mesh(Monde.geoRebond || (Monde.geoRebond = fusion([pied(.55, .75, '#fff0d2', 1.3), ...chapeau(1.7, .65, .6, '#ffe14d', '#fff3c0', '#ff7a4d', 9, 22), P(new T.TorusGeometry(1.1, .09, 6, 22), '#ff7a4d', 0, 1.12, 0, 1, 1, 1, Math.PI / 2)])), matCouleurs);
-    o.position.set(b.x, b.y, b.z); o.castShadow = true; scene.add(o); return o;
-  });
+  creeRebonds(scene);
   // petites plantes sans collision
   const seme = (n, min, max) => { const l = []; let g2 = 0; while (l.length < n && g2++ < n * 6) { const a = alea() * 6.283, r = Math.sqrt(alea()) * 104, x = Math.sin(a) * r, z = Math.cos(a) * r; if (maisonIci(x, z, 7.5) || hauteur(x, z) < 1.2) continue; l.push({ x, y: hauteur(x, z) - .04, z, a: alea() * 6.28, e: min + alea() * (max - min) }); } return l; };
   const brin = new T.ConeGeometry(.09, .75, 3, 1, true);
@@ -252,7 +276,7 @@ function creeDecor(scene) {
     }
     // mobilier : tapis, table-champignon, tabourets
     parts.push(P(TUBE, K[0], 0, .1, .4, 2.3, .04, 2.3), P(TUBE, K[1], 0, .12, .4, 1.6, .04, 1.6), P(TUBE, '#fff0d2', 0, .1, -4, .25, 1.5, .25), P(BOULE, '#f0563f', 0, .8, -4, .8, .3, .8));
-    for (let i = 0; i < 5; i++) parts.push(P(TUBE, '#f3dcae', (i % 2 - .5) * .9, .04, MUR + 1.2 + i * 1.7, .75, .08, .6));
+    for (let i = 0; i < 5; i++) { const u = (i % 2 - .5) * .9, v = MUR + 1.2 + i * 1.7, s = Math.sin(m.porte), k = Math.cos(m.porte); parts.push(P(TUBE, '#f3dcae', u, hauteur(m.x + u * k + v * s, m.z - u * s + v * k) - m.y + .03, v, .75, .08, .6)); }
     const deco = new T.Mesh(fusion(parts), matCouleurs); deco.castShadow = deco.receiveShadow = true; g.add(deco); scene.add(g);
   }
 }

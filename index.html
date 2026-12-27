@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
 <title>L'île aux Champis</title>
-<meta name="claude:search" content="Jeu 3D de battle royale pour enfants, sur une île de champignons géants. On plane, on fouille des maisons champignons, on construit rampes et plateformes, et on affronte des adversaires gérés par l'ordinateur avec des armes rigolotes. Commandes tactiles pour iPad. Style dessin animé, façon Fortnite pour les petits.">
+<meta name="claude:search" content="Jeu 3D pour enfants, de type battle royale et course d'obstacles. Trois cartes : une île de champignons, une course d'obstacles et une maison géante. On choisit son personnage, on fouille, on construit et on affronte des adversaires gérés par l'ordinateur avec des armes-jouets. Commandes tactiles pour iPad. Style dessin animé.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Champis">
 <link rel="apple-touch-icon" href="icone.png"><link rel="icon" href="icone.png">
@@ -79,19 +79,31 @@ h2{font-size:54px;color:var(--rouge)}
 @media(max-width:560px){.bas{bottom:210px;width:190px}#message{bottom:330px;max-width:88vw}}
 @media(max-height:520px){.carton{padding:10px 18px;gap:8px}.gros{min-height:54px;font-size:26px;padding:6px 40px}h1{font-size:46px}#message{bottom:120px}}
 @media(prefers-reduced-motion:reduce){#annonce.la{animation-timing-function:step-end}}
+#menu .carton{padding:14px 18px 16px;gap:10px}#menu .gros{min-height:62px;padding:8px 56px;font-size:32px}
+h1{font-size:clamp(40px,7.5vw,78px)}
+.perso{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:14px;padding-bottom:12px;width:100%}
+#m-skin{background:var(--encre);color:#fff;border-radius:999px;padding:9px 20px;min-width:180px;font-size:19px}
+.fleche{width:62px;height:62px;border-radius:50%;background:var(--jaune);border:4px solid var(--encre);padding:10px;margin-bottom:-8px}.fleche svg{width:100%;height:100%;display:block;fill:none;stroke:var(--encre);stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
+.cartes button{font-size:18px}.cartes [aria-pressed=true]{background:var(--rouge)}
+#piste{display:none;position:absolute;top:22px;left:50%;transform:translateX(-50%);width:min(38vw,440px);height:14px;border-radius:9px;background:var(--creme);border:3px solid var(--encre)}
+.course #piste{display:block}#piste i{position:absolute;top:50%;width:16px;height:16px;margin:-8px;border-radius:50%;border:2px solid var(--encre)}#piste .moi{width:28px;height:28px;margin:-14px;border:4px solid #fff;outline:3px solid var(--encre)}
+.course #carte,.course .puce.s{display:none}
+@media(max-width:560px){.course #piste{top:76px;width:70vw}.cartes button{font-size:15px}}
+@media(max-height:520px){.perso{padding-bottom:4px}#menu h1{font-size:34px}}
 </style></head><body>
 <canvas id="scene"></canvas>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-<g id="i-bulles" stroke="#3a1d16" stroke-width="3"><circle cx="17" cy="29" r="12" fill="#4fd8ff"/><circle cx="34" cy="16" r="8" fill="#a8f0ff"/><circle cx="36" cy="35" r="5" fill="#a8f0ff"/></g>
-<g id="i-spores" stroke="#3a1d16" stroke-width="3" stroke-linejoin="round"><path d="M5 24 22 14v20Z" fill="#c6f04a"/><circle cx="31" cy="13" r="4.5" fill="#d9418c"/><circle cx="35" cy="24" r="4.5" fill="#d9418c"/><circle cx="31" cy="35" r="4.5" fill="#d9418c"/></g>
-<g id="i-tartes" stroke="#3a1d16" stroke-width="3" stroke-linejoin="round"><path d="M6 26h36l-6 14H12Z" fill="#e0a05c"/><path d="M7 26c0-9 8-6 9-12 3-5 13-5 16 0 1 6 9 3 9 12Z" fill="#ffc1dc"/><circle cx="24" cy="9" r="4.5" fill="#f0563f"/></g>
-<g id="i-arc" fill="none" stroke="#3a1d16" stroke-width="3" stroke-linecap="round"><path d="M12 6c26 4 26 32 0 36" stroke-width="10"/><path d="M12 6c26 4 26 32 0 36" stroke="#ffd23c" stroke-width="5"/><path d="M12 6v36M8 24h34m-8-6 8 6-8 6"/></g>
+<g id="i-bulles" stroke="#3a1d16" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="M6 19h24v10H6Z" fill="#1c9fd0"/><path d="M30 21h9v5h-9Z" fill="#3d4657"/><path d="M39 19h4v9h-4Z" fill="#ff7a2f"/><path d="M10 29h7l-2 11H8Z" fill="#3d4657"/><rect x="11" y="9" width="17" height="10" rx="5" fill="#a8f0ff"/></g>
+<g id="i-spores" stroke="#3a1d16" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="m2 25 13-4v7L5 36Z" fill="#c98a4b"/><path d="M15 18h11v11H15Z" fill="#5a9e35"/><path d="M26 19h13v5H26Z" fill="#3d4657"/><path d="M39 17l6-3v15l-6-3Z" fill="#c6f04a"/><path d="M27 25h10v5H27Z" fill="#c98a4b"/><path d="M16 29h6l-2 9h-6Z" fill="#c98a4b"/></g>
+<g id="i-tartes" stroke="#3a1d16" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="15" width="38" height="13" rx="3" fill="#e86aa6"/><path d="M39 12h5v19h-5ZM4 12h4v19H4Z" fill="#fff3d6"/><path d="M19 28h6l-2 11h-6ZM30 28h4v7h-4Z" fill="#3d4657"/><path d="M20 9h10v6H20Z" fill="#3d4657"/></g>
+<g id="i-arc" stroke="#3a1d16" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="M15 4c18 7 18 33 0 40" fill="none" stroke-width="9"/><path d="M15 4c18 7 18 33 0 40" fill="none" stroke="#e0452f" stroke-width="4"/><path d="M15 4v40M7 24h35m-7-5 7 5-7 5" fill="none"/></g>
 </defs></svg>
 <div id="toucher"></div>
 <div id="hud" hidden>
   <div id="rouge"></div><div id="repere"></div><div id="joy"><div id="manche"></div></div>
   <div id="viseur"></div><div id="danger"></div><div id="cible"><span id="cible-nom"></span><div><i id="cible-pv"></i></div></div>
-  <div class="haut"><button id="b-pause" class="puce" aria-label="Pause"></button><div class="puce"><b id="reste">8</b> en jeu</div><div class="puce s"><b id="score">0</b> au dodo</div></div>
+  <div id="piste"></div>
+  <div class="haut"><button id="b-pause" class="puce" aria-label="Pause"></button><div class="puce"><b id="reste">8</b> <span id="l-reste">en jeu</span></div><div class="puce s"><b id="score">0</b> au dodo</div></div>
   <div id="journal"></div>
   <div class="droite"><canvas id="carte" width="340" height="340"></canvas><div id="chrono"></div></div>
   <div id="annonce" role="status"></div><div id="message" role="status"></div>
@@ -101,10 +113,11 @@ h2{font-size:54px;color:var(--rouge)}
   <button id="b-tir" class="rond" aria-label="Tirer"><svg viewBox="0 0 48 48" fill="none" stroke="#fff3d6" stroke-width="5" stroke-linecap="round"><circle cx="24" cy="24" r="14"/><path d="M24 3v12M24 33v12M3 24h12M33 24h12"/></svg></button>
 </div>
 <main id="menu" class="ecran"><h1>L'île aux Champis</h1>
-  <div class="carton"><div class="choix"><button data-niveau="facile" aria-pressed="true">Facile<small>7 adversaires</small></button><button data-niveau="normal">Normal<small>11 adversaires</small></button><button data-niveau="costaud">Costaud<small>15 adversaires</small></button></div>
+  <div class="perso"><button id="skin-g" class="fleche" aria-label="Personnage précédent"><svg viewBox="0 0 24 24"><path d="M16 4 7 12l9 8"/></svg></button><span id="m-skin"></span><button id="skin-d" class="fleche" aria-label="Personnage suivant"><svg viewBox="0 0 24 24"><path d="m8 4 9 8-9 8"/></svg></button></div>
+  <div class="carton"><div class="choix cartes"><button data-carte="ile">L'île<small>Bataille</small></button><button data-carte="course">La course<small>Obstacles</small></button><button data-carte="maison">Maison géante<small>Bataille</small></button></div><div class="choix"><button data-niveau="facile" aria-pressed="true">Facile<small>7 adversaires</small></button><button data-niveau="normal">Normal<small>11 adversaires</small></button><button data-niveau="costaud">Costaud<small>15 adversaires</small></button></div>
   <button id="jouer" class="gros" disabled>Ça pousse…</button><div class="liens"><span id="m-victoires"></span><button class="petit son">Son : oui</button></div></div></main>
 <section id="pause" class="ecran" hidden><div class="carton"><h2>Pause</h2><button id="reprendre" class="gros">Reprendre</button><div class="liens"><button class="petit son">Son : oui</button><button id="quitter" class="petit">Quitter la partie</button></div></div></section>
-<section id="fin" class="ecran" hidden><div class="carton"><h2 id="f-titre"></h2><p id="f-place"></p><div class="bilan"><div><b id="f-score">0</b>au dodo</div><div><b id="f-coffres">0</b>coffres</div><div><b id="f-victoires">0</b>victoires</div></div><button id="rejouer" class="gros">Rejouer</button><button id="f-menu" class="petit">Menu</button></div></section>
+<section id="fin" class="ecran" hidden><div class="carton"><h2 id="f-titre"></h2><p id="f-place"></p><div class="bilan"><div><b id="f-score">0</b><span id="f-l-score">au dodo</span></div><div><b id="f-coffres">0</b>coffres</div><div><b id="f-victoires">0</b>victoires</div></div><button id="rejouer" class="gros">Rejouer</button><button id="f-menu" class="petit">Menu</button></div></section>
 <script>addEventListener('error',e=>{const b=document.getElementById('jouer');if(b&&b.disabled)b.textContent='Le jeu n\'a pas pu démarrer'});</script>
-<script src="lib/three.min.js"></script><script src="sons.js"></script><script src="monde.js"></script><script src="jeu.js"></script>
+<script src="lib/three.min.js"></script><script src="sons.js?v=2"></script><script src="monde.js?v=2"></script><script src="personnages.js?v=2"></script><script src="cartes.js?v=2"></script><script src="jeu.js?v=2"></script>
 </body></html>

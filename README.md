@@ -1,9 +1,11 @@
 # L'île aux Champis
 
-Petit battle royale 3D pour enfants, jouable dans Safari sur iPad, contre des adversaires gérés par l'ordinateur.
+Petit jeu 3D pour enfants (deux batailles et une course d'obstacles), jouable dans Safari sur iPad, contre des adversaires gérés par l'ordinateur.
 
 - `index.html` : écrans, boutons, apparence
-- `monde.js` : île, champignons, maisons, collisions
+- `monde.js` : collisions, formes communes et carte de l'île
+- `cartes.js` : choix de la carte, course d'obstacles, maison géante
+- `personnages.js` : 16 tenues, animation et armes-jouets
 - `jeu.js` : règles, armes, adversaires, commandes. Les réglages (dégâts, nombre d'adversaires, zone) sont en haut du fichier.
 - `sons.js` : effets sonores synthétisés
 
