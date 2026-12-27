@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>L'île aux Champis</title>
+<meta name="claude:search" content="Jeu 3D de battle royale pour enfants, sur une île de champignons géants. On plane, on fouille des maisons champignons, on construit rampes et plateformes, et on affronte des adversaires gérés par l'ordinateur avec des armes rigolotes. Commandes tactiles pour iPad. Style dessin animé, façon Fortnite pour les petits.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Champis">
+<link rel="apple-touch-icon" href="icone.png"><link rel="icon" href="icone.png">
+<style>
+@font-face{font-family:"Lilita One";font-weight:400;font-display:swap;src:url(lib/lilita.woff2) format("woff2")}
+@font-face{font-family:"Nunito";font-weight:700;font-display:swap;src:url(lib/nunito-700.woff2) format("woff2")}
+@font-face{font-family:"Nunito";font-weight:900;font-display:swap;src:url(lib/nunito-900.woff2) format("woff2")}
+:root{color-scheme:light;--encre:#3a1d16;--creme:#fff3d6;--rouge:#f0563f;--jaune:#ffd23c;--vert:#17a7a0}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#7dd9cc;color:var(--encre);font:700 17px/1.35 Nunito,ui-rounded,"Arial Rounded MT Bold",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#scene,#toucher{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:4px solid #fff;outline-offset:3px}
+h1,h2,.gros{font-family:"Lilita One",ui-rounded,"Arial Rounded MT Bold",sans-serif;font-weight:400;line-height:1;margin:0;text-wrap:balance}
+.ecran{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;padding:clamp(16px,4vh,44px) 16px;text-align:center}
+#menu{justify-content:space-between}
+h1{font-size:clamp(46px,10vw,104px);color:var(--creme);-webkit-text-stroke:.16em var(--encre);paint-order:stroke fill;filter:drop-shadow(0 6px 0 var(--encre))}
+.carton{background:var(--creme);border:5px solid var(--encre);border-radius:30px;box-shadow:0 8px 0 var(--encre);padding:20px 24px;width:min(560px,100%);display:grid;gap:14px;justify-items:center}
+.carton p{margin:0}
+.gros{background:var(--jaune);border:5px solid var(--encre);border-radius:999px;box-shadow:0 7px 0 var(--encre);font-size:34px;padding:12px 52px;min-height:70px}
+.gros:active{transform:translateY(5px);box-shadow:0 2px 0 var(--encre)}.gros:disabled{opacity:.6}
+.choix{display:flex;gap:8px;width:100%}
+.choix button{flex:1;min-height:56px;padding:6px;border-radius:18px;background:#fff;border:3px solid var(--encre);line-height:1.15}
+.choix small{display:block;font-size:13px}
+.choix [aria-pressed=true]{background:var(--vert);color:#fff}
+.liens{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center}
+.petit{background:none;min-height:44px;padding:0 14px;text-decoration:underline;text-underline-offset:4px}
+#fin,#pause{justify-content:center;background:rgba(20,80,80,.45)}
+#fin.gagne{background:rgba(255,190,40,.35)}
+h2{font-size:54px;color:var(--rouge)}
+.bilan{display:flex;gap:28px}.bilan b{display:block;font:400 42px/1 "Lilita One",sans-serif}
+#hud{position:fixed;inset:0;pointer-events:none}
+#hud button{pointer-events:auto;touch-action:none}
+.haut{position:absolute;top:12px;left:12px;display:flex;gap:10px;align-items:flex-start}
+.puce{background:var(--creme);border:3px solid var(--encre);border-radius:16px;padding:6px 14px;min-height:50px;display:flex;align-items:center;gap:7px;font-size:16px}
+.puce b{font:400 25px/1 "Lilita One",sans-serif}
+#b-pause{width:54px;height:50px;padding:0;justify-content:center}
+#b-pause::before{content:"";width:18px;height:20px;border:solid var(--encre);border-width:0 6px}
+.droite{position:absolute;top:12px;right:12px;width:clamp(120px,19vmin,170px);display:grid;gap:6px}
+#carte{width:100%;aspect-ratio:1;border:4px solid var(--encre);border-radius:50%;display:block}
+#chrono{background:var(--creme);border:3px solid var(--encre);border-radius:12px;text-align:center;font-size:14px;padding:3px;font-variant-numeric:tabular-nums}
+#chrono.alerte{background:#d9418c;color:#fff}
+#journal{position:absolute;top:72px;left:12px;font-size:14px;color:#fff;text-shadow:0 0 4px #000a,0 1px 2px #000}#journal p{margin:0 0 3px}#journal .moi{color:#ffe46b}
+#annonce{position:absolute;top:19%;left:50%;width:min(560px,90%);transform:translateX(-50%);text-align:center;font:400 42px/1.05 "Lilita One",sans-serif;color:#fff;-webkit-text-stroke:.17em var(--encre);paint-order:stroke fill;opacity:0}
+#annonce.la{animation:hop 2.4s}
+@keyframes hop{0%{opacity:0;transform:translateX(-50%) scale(.5)}12%{opacity:1;transform:translateX(-50%) scale(1.12)}20%,80%{opacity:1;transform:translateX(-50%)}100%{opacity:0;transform:translateX(-50%)}}
+#message{position:absolute;bottom:158px;left:50%;transform:translateX(-50%);background:var(--encre);color:#fff;border-radius:16px;padding:9px 18px;font-size:18px;opacity:0;transition:opacity .2s;width:max-content;max-width:min(46vw,420px);text-align:center}#message.la{opacity:1}
+.bas{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:min(330px,38vw);display:grid;gap:7px}
+.jauge{height:24px;background:#3a1d16cc;border:3px solid var(--encre);border-radius:12px;overflow:hidden;position:relative}
+.jauge i{display:block;height:100%;background:#5fd04f;transition:width .15s}.jauge span{position:absolute;inset:0;color:#fff;font-size:14px;line-height:18px;text-align:center}
+.jauge.b{height:14px;border-radius:8px}.jauge.b i{background:#4fd8ff}
+#armes{display:flex;gap:7px;justify-content:center}
+#armes button{width:62px;height:62px;border-radius:16px;background:#fff3d6cc;border:3px solid var(--encre);padding:5px}#armes .pris{background:var(--jaune);transform:translateY(-6px)}
+#armes svg{width:100%;height:100%;display:block}
+.rond{position:absolute;border-radius:50%;border:5px solid var(--encre);display:grid;place-items:center;opacity:.93}
+.rond svg{width:58%;height:58%}.rond.appuie{transform:scale(.92);opacity:1}
+#b-tir{right:26px;bottom:74px;width:122px;height:122px;background:var(--rouge)}
+#b-saut{right:160px;bottom:34px;width:88px;height:88px;background:var(--jaune)}
+#b-construit{right:138px;bottom:148px;width:92px;height:92px;background:#e0a05c}
+#b-construit.non{opacity:.5}
+#b-construit .plat,#b-construit[data-type=plateforme] .rampe{display:none}#b-construit[data-type=plateforme] .plat{display:block}
+#t-planches{position:absolute;right:-8px;top:-8px;background:var(--creme);border:3px solid var(--encre);border-radius:14px;min-width:34px;padding:0 6px;font-size:17px}
+#joy{position:absolute;width:132px;height:132px;margin:-66px;border-radius:50%;background:#fff5;border:4px solid #fffa;opacity:0}#joy.la{opacity:1}
+#manche{position:absolute;inset:34px;border-radius:50%;background:var(--creme);border:4px solid var(--encre)}
+#repere{position:absolute;left:44px;bottom:44px;width:124px;height:124px;border-radius:50%;border:4px dashed #fff9}
+#viseur{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #3a1d1688}#viseur.sur{border-color:var(--rouge);transform:scale(1.25)}
+#cible{position:absolute;left:0;top:0;opacity:0;width:96px;text-align:center;color:#fff;font-size:15px;text-shadow:0 0 4px #000,0 1px 2px #000}
+#cible div{height:11px;background:#3a1d16;border-radius:6px;padding:2px}#cible-pv{display:block;height:100%;background:var(--rouge);border-radius:4px}
+.chiffre{position:absolute;left:0;top:0;opacity:0;font:400 30px/1 "Lilita One",sans-serif;-webkit-text-stroke:.2em var(--encre);paint-order:stroke fill}
+#danger{position:absolute;left:50%;top:50%;width:230px;height:230px;opacity:0}
+#danger::before{content:"";position:absolute;left:50%;top:0;margin-left:-26px;border:26px solid transparent;border-top:0;border-bottom:26px solid var(--rouge)}
+#rouge{position:absolute;inset:0;opacity:0;transition:opacity .3s;box-shadow:inset 0 0 110px 20px #d9418c}
+@media(max-width:700px),(max-height:520px){#b-tir{width:92px;height:92px;right:14px;bottom:50px}#b-saut{width:68px;height:68px;right:114px;bottom:22px}#b-construit{width:72px;height:72px;right:92px;bottom:112px}#repere{left:20px;bottom:40px;width:104px;height:104px}#armes button{width:46px;height:46px}.puce{padding:4px 9px;font-size:13px}.puce.s{display:none}#annonce{font-size:30px}h2{font-size:42px}}
+@media(max-width:560px){.bas{bottom:210px;width:190px}#message{bottom:330px;max-width:88vw}}
+@media(max-height:520px){.carton{padding:10px 18px;gap:8px}.gros{min-height:54px;font-size:26px;padding:6px 40px}h1{font-size:46px}#message{bottom:120px}}
+@media(prefers-reduced-motion:reduce){#annonce.la{animation-timing-function:step-end}}
+</style></head><body>
+<canvas id="scene"></canvas>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<g id="i-bulles" stroke="#3a1d16" stroke-width="3"><circle cx="17" cy="29" r="12" fill="#4fd8ff"/><circle cx="34" cy="16" r="8" fill="#a8f0ff"/><circle cx="36" cy="35" r="5" fill="#a8f0ff"/></g>
+<g id="i-spores" stroke="#3a1d16" stroke-width="3" stroke-linejoin="round"><path d="M5 24 22 14v20Z" fill="#c6f04a"/><circle cx="31" cy="13" r="4.5" fill="#d9418c"/><circle cx="35" cy="24" r="4.5" fill="#d9418c"/><circle cx="31" cy="35" r="4.5" fill="#d9418c"/></g>
+<g id="i-tartes" stroke="#3a1d16" stroke-width="3" stroke-linejoin="round"><path d="M6 26h36l-6 14H12Z" fill="#e0a05c"/><path d="M7 26c0-9 8-6 9-12 3-5 13-5 16 0 1 6 9 3 9 12Z" fill="#ffc1dc"/><circle cx="24" cy="9" r="4.5" fill="#f0563f"/></g>
+<g id="i-arc" fill="none" stroke="#3a1d16" stroke-width="3" stroke-linecap="round"><path d="M12 6c26 4 26 32 0 36" stroke-width="10"/><path d="M12 6c26 4 26 32 0 36" stroke="#ffd23c" stroke-width="5"/><path d="M12 6v36M8 24h34m-8-6 8 6-8 6"/></g>
+</defs></svg>
+<div id="toucher"></div>
+<div id="hud" hidden>
+  <div id="rouge"></div><div id="repere"></div><div id="joy"><div id="manche"></div></div>
+  <div id="viseur"></div><div id="danger"></div><div id="cible"><span id="cible-nom"></span><div><i id="cible-pv"></i></div></div>
+  <div class="haut"><button id="b-pause" class="puce" aria-label="Pause"></button><div class="puce"><b id="reste">8</b> en jeu</div><div class="puce s"><b id="score">0</b> au dodo</div></div>
+  <div id="journal"></div>
+  <div class="droite"><canvas id="carte" width="340" height="340"></canvas><div id="chrono"></div></div>
+  <div id="annonce" role="status"></div><div id="message" role="status"></div>
+  <div class="bas"><div id="armes"></div><div class="jauge b"><i id="bouclier"></i></div><div class="jauge"><i id="pv"></i><span id="t-pv">100</span></div></div>
+  <button id="b-construit" class="rond" data-type="rampe" aria-label="Construire"><svg viewBox="0 0 48 48" stroke="#3a1d16" stroke-width="3.5" stroke-linejoin="round" fill="#fff3d6"><path class="rampe" d="M4 40 44 10v30Z"/><path class="plat" d="M4 20h40v9H4ZM10 29v13M38 29v13"/></svg><span id="t-planches">10</span></button>
+  <button id="b-saut" class="rond" aria-label="Sauter"><svg viewBox="0 0 48 48"><path d="M24 5 43 26H31v17H17V26H5Z" fill="#fff3d6" stroke="#3a1d16" stroke-width="3.5" stroke-linejoin="round"/></svg></button>
+  <button id="b-tir" class="rond" aria-label="Tirer"><svg viewBox="0 0 48 48" fill="none" stroke="#fff3d6" stroke-width="5" stroke-linecap="round"><circle cx="24" cy="24" r="14"/><path d="M24 3v12M24 33v12M3 24h12M33 24h12"/></svg></button>
+</div>
+<main id="menu" class="ecran"><h1>L'île aux Champis</h1>
+  <div class="carton"><div class="choix"><button data-niveau="facile" aria-pressed="true">Facile<small>7 adversaires</small></button><button data-niveau="normal">Normal<small>11 adversaires</small></button><button data-niveau="costaud">Costaud<small>15 adversaires</small></button></div>
+  <button id="jouer" class="gros" disabled>Ça pousse…</button><div class="liens"><span id="m-victoires"></span><button class="petit son">Son : oui</button></div></div></main>
+<section id="pause" class="ecran" hidden><div class="carton"><h2>Pause</h2><button id="reprendre" class="gros">Reprendre</button><div class="liens"><button class="petit son">Son : oui</button><button id="quitter" class="petit">Quitter la partie</button></div></div></section>
+<section id="fin" class="ecran" hidden><div class="carton"><h2 id="f-titre"></h2><p id="f-place"></p><div class="bilan"><div><b id="f-score">0</b>au dodo</div><div><b id="f-coffres">0</b>coffres</div><div><b id="f-victoires">0</b>victoires</div></div><button id="rejouer" class="gros">Rejouer</button><button id="f-menu" class="petit">Menu</button></div></section>
+<script>addEventListener('error',e=>{const b=document.getElementById('jouer');if(b&&b.disabled)b.textContent='Le jeu n\'a pas pu démarrer'});</script>
+<script src="lib/three.min.js"></script><script src="sons.js"></script><script src="monde.js"></script><script src="jeu.js"></script>
+</body></html>

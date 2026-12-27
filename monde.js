@@ -1,0 +1,258 @@
+'use strict';
+// Le monde : relief, champignons, maisons, eau. Une seule carte, toujours la même,
+// pour que le joueur apprenne à la connaître.
+// Convention d'angle partout : avant = (sin a, cos a) sur (x, z).
+const RAYON_ILE = 108, TAILLE = 260, PAS = 2, N = TAILLE / PAS;
+const lisse = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
+const ecart = (a, b) => { let d = (a - b) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
+
+let graine = 20261;
+function alea() { // hasard reproductible, réservé à la carte
+  graine = (graine + 0x6D2B79F5) | 0;
+  let t = Math.imul(graine ^ (graine >>> 15), 1 | graine);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+function hash(i, j) { let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function bruit(x, z) {
+  const i = Math.floor(x), j = Math.floor(z), u = lisse(0, 1, x - i), v = lisse(0, 1, z - j);
+  return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v;
+}
+function relief(x, z) {
+  const r = Math.hypot(x, z);
+  const h = 1.6 + Math.pow(bruit(x / 34 + 9, z / 34 + 4), 1.5) * 11 + bruit(x / 11, z / 11) * 1.3;
+  return -5 + lisse(124, 96, r) * (h + 5);
+}
+
+const Monde = { maisons: [], geants: [], rebonds: [], coffresFixes: [], constructions: [] };
+const H = new Float32Array((N + 1) * (N + 1));
+function hauteur(x, z) {
+  let gx = (x + TAILLE / 2) / PAS, gz = (z + TAILLE / 2) / PAS;
+  gx = Math.min(N - .001, Math.max(0, gx)); gz = Math.min(N - .001, Math.max(0, gz));
+  const i = gx | 0, j = gz | 0, u = gx - i, v = gz - j, k = j * (N + 1) + i;
+  const a = H[k], b = H[k + 1], c = H[k + N + 1], d = H[k + N + 2];
+  return u + v < 1 ? a + u * (b - a) + v * (c - a) : d + (1 - u) * (c - d) + (1 - v) * (b - d);
+}
+
+/* ---------- placement ---------- */
+const MUR = 5, HAUT_MUR = 4.6, PORTE = .46; // rayon des murs, hauteur, demi-angle de la porte
+{
+  Monde.geants.push({ x: 0, z: 0, r: 3.4, h: 17, R: 17, H: 7, v: 0, mega: true });
+  let garde = 0;
+  while (Monde.maisons.length < 10 && garde++ < 5000) {
+    const a = alea() * 6.283, r = 26 + alea() * 62, x = Math.sin(a) * r, z = Math.cos(a) * r;
+    if (Monde.maisons.some(m => Math.hypot(m.x - x, m.z - z) < 31)) continue;
+    Monde.maisons.push({ x, z, y: Math.max(2, relief(x, z)), porte: Math.atan2(-x, -z) + (alea() - .5) * 1.6, v: Monde.maisons.length % 4 });
+  }
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+    const x = i * PAS - TAILLE / 2, z = j * PAS - TAILLE / 2;
+    let h = relief(x, z);
+    for (const m of Monde.maisons) { const d = Math.hypot(x - m.x, z - m.z); if (d < 17) h += (m.y - h) * lisse(17, 9.5, d); }
+    H[j * (N + 1) + i] = h;
+  }
+  const libre = (x, z, marge) => Monde.maisons.every(m => Math.hypot(m.x - x, m.z - z) > 9 + marge) && Monde.geants.every(g => Math.hypot(g.x - x, g.z - z) > g.r + marge + 1.5);
+  garde = 0;
+  while (Monde.geants.length < 62 && garde++ < 9000) {
+    const a = alea() * 6.283, r = Math.sqrt(alea()) * 98 + 5, x = Math.sin(a) * r, z = Math.cos(a) * r, e = .75 + alea() * alea() * 1.3;
+    if (!libre(x, z, 3.5 * e + 1)) continue;
+    Monde.geants.push({ x, z, r: .85 * e, h: 6.2 * e, R: 4.3 * e, H: 2.6 * e, v: 1 + (alea() * 4 | 0), e });
+  }
+  garde = 0;
+  while (Monde.rebonds.length < 30 && garde++ < 5000) {
+    const a = alea() * 6.283, r = Math.sqrt(alea()) * 95, x = Math.sin(a) * r, z = Math.cos(a) * r;
+    if (!libre(x, z, 2) || Monde.rebonds.some(b => Math.hypot(b.x - x, b.z - z) < 12)) continue;
+    Monde.rebonds.push({ x, z, y: hauteur(x, z), R: 1.7, anim: 0 });
+  }
+  for (const g of Monde.geants) g.y = hauteur(g.x, g.z) - .3;
+  for (const m of Monde.maisons) {
+    m.y = hauteur(m.x, m.z);
+    for (const d of [-.75, .75]) { const a = m.porte + Math.PI + d; Monde.coffresFixes.push({ x: m.x + Math.sin(a) * 3.3, z: m.z + Math.cos(a) * 3.3, a: a + Math.PI, maison: m }); }
+  }
+  garde = 0;
+  while (Monde.coffresFixes.length < 28 && garde++ < 3000) {
+    const a = alea() * 6.283, r = Math.sqrt(alea()) * 92, x = Math.sin(a) * r, z = Math.cos(a) * r;
+    if (libre(x, z, 2) && Monde.rebonds.every(b => Math.hypot(b.x - x, b.z - z) > 4)) Monde.coffresFixes.push({ x, z, a: alea() * 6, maison: null });
+  }
+}
+const maisonIci = (x, z, r = MUR) => Monde.maisons.find(m => Math.hypot(x - m.x, z - m.z) < r);
+const dansPorte = (m, x, z, marge = 0) => Math.abs(ecart(Math.atan2(x - m.x, z - m.z), m.porte)) < PORTE - marge;
+
+/* ---------- constructions ---------- */
+const COTE = 4, MONTEE = 3;
+function local(c, x, z) { const dx = x - c.x, dz = z - c.z, s = Math.sin(c.a), k = Math.cos(c.a); return [dx * k - dz * s, dx * s + dz * k]; }
+function dessusConstruction(c, x, z) { // hauteur de la surface, ou null en dehors
+  const [u, v] = local(c, x, z);
+  if (Math.abs(u) > COTE / 2 || Math.abs(v) > COTE / 2) return null;
+  return c.type === 'rampe' ? c.y + MONTEE * (v + COTE / 2) / COTE : c.y;
+}
+
+/* ---------- questions physiques ---------- */
+const support = { y: 0, objet: null };
+function appui(x, y, z) { // le sol sous des pieds situés à la hauteur y
+  let best = hauteur(x, z), obj = null;
+  for (const g of Monde.geants) {
+    const d = Math.hypot(x - g.x, z - g.z); if (d >= g.R) continue;
+    const t = g.y + g.h + g.H * Math.sqrt(1 - (d / g.R) ** 2);
+    if (t > best && y >= t - .8) { best = t; obj = g; }
+  }
+  for (const m of Monde.maisons) {
+    const d = Math.hypot(x - m.x, z - m.z); if (d >= 7.6) continue;
+    const t = m.y + HAUT_MUR + 4 * Math.sqrt(1 - (d / 7.6) ** 2);
+    if (t > best && y >= t - .8) { best = t; obj = m; }
+  }
+  for (const c of Monde.constructions) {
+    const t = dessusConstruction(c, x, z);
+    if (t !== null && t > best && y >= t - .8) { best = t; obj = c; }
+  }
+  support.y = best; support.objet = obj; return support;
+}
+function solide(x, y, z, saufMaison) { // un point est-il dans le décor ?
+  if (y < hauteur(x, z)) return true;
+  for (const g of Monde.geants) {
+    const d2 = (x - g.x) ** 2 + (z - g.z) ** 2; if (d2 > g.R * g.R) continue;
+    const y0 = g.y + g.h;
+    if (y < y0 ? d2 < g.r * g.r : d2 / (g.R * g.R) + ((y - y0) / g.H) ** 2 < 1) return true;
+  }
+  for (const m of Monde.maisons) {
+    if (m === saufMaison) continue;
+    const d = Math.hypot(x - m.x, z - m.z); if (d > 7.6) continue;
+    const y0 = m.y + HAUT_MUR;
+    if (y < y0 ? Math.abs(d - MUR) < .3 && !dansPorte(m, x, z) : (d / 7.6) ** 2 + ((y - y0) / 4) ** 2 < 1) return true;
+  }
+  return false;
+}
+function vueLibre(a, b) { // ligne de vue entre deux personnages
+  const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d = Math.hypot(dx, dy, dz), n = Math.ceil(d / .9);
+  for (let i = 1; i < n; i++) { const t = i / n; if (solide(a.x + dx * t, a.y + 1.2 + dy * t, a.z + dz * t)) return false; }
+  return true;
+}
+function pousseHorsMurs(p, r) { // pieds et murs repoussent les personnages
+  for (const g of Monde.geants) {
+    const dx = p.x - g.x, dz = p.z - g.z, d = Math.hypot(dx, dz), m = g.r + r;
+    if (d < m && p.y < g.y + g.h) { const k = m / (d || .01); p.x = g.x + dx * k; p.z = g.z + dz * k; }
+  }
+  for (const m of Monde.maisons) {
+    const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz);
+    if (Math.abs(d - MUR) > r + .3 || p.y > m.y + HAUT_MUR || p.y < m.y - 2 || dansPorte(m, p.x, p.z, .06)) continue;
+    const k = (d < MUR ? MUR - r - .3 : MUR + r + .3) / (d || .01); p.x = m.x + dx * k; p.z = m.z + dz * k;
+  }
+  const d = Math.hypot(p.x, p.z); if (d > RAYON_ILE) { p.x *= RAYON_ILE / d; p.z *= RAYON_ILE / d; }
+}
+
+/* ---------- fabrication des formes ---------- */
+const T = THREE;
+const degrade = new T.DataTexture(new Uint8Array([120, 190, 255]), 3, 1, T.RedFormat);
+degrade.minFilter = degrade.magFilter = T.NearestFilter; degrade.needsUpdate = true;
+const toon = o => new T.MeshToonMaterial({ gradientMap: degrade, ...o });
+const matCouleurs = toon({ vertexColors: true });
+const matDouble = toon({ vertexColors: true, side: T.DoubleSide });
+
+// un morceau : géométrie, couleur, position, échelle, rotation
+function P(g, c, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) {
+  return { g, c: new T.Color(c), m: new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), new T.Vector3(sx, sy, sz)) };
+}
+function fusion(parts) {
+  const pos = [], nor = [], col = [], idx = [];
+  for (const { g, c, m } of parts) {
+    const q = g.clone().applyMatrix4(m), p = q.attributes.position, n = q.attributes.normal, base = pos.length / 3, vc = q.attributes.color;
+    for (let i = 0; i < p.count; i++) {
+      pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i));
+      vc ? col.push(vc.getX(i), vc.getY(i), vc.getZ(i)) : col.push(c.r, c.g, c.b);
+    }
+    if (q.index) for (let i = 0; i < q.index.count; i++) idx.push(base + q.index.getX(i)); else for (let i = 0; i < p.count; i++) idx.push(base + i);
+  }
+  const f = new T.BufferGeometry();
+  f.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); f.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); f.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+  f.setIndex(idx); return f;
+}
+const BOULE = new T.SphereGeometry(1, 16, 12), PETITE = new T.SphereGeometry(1, 9, 7), CUBE = new T.BoxGeometry(1, 1, 1), TUBE = new T.CylinderGeometry(1, 1, 1, 14), CONE = new T.ConeGeometry(1, 1, 12), TACHE = new T.SphereGeometry(1, 10, 3, 0, Math.PI * 2, 0, Math.PI / 2), GRAIN = new T.OctahedronGeometry(1);
+
+function chapeau(R, Hc, y, couleur, dessous, taches, nb, seg = 26, fin = seg > 16) { // fin = false : version allégée pour les petites plantes
+  const nh = fin ? 8 : 3, nb2 = fin ? 4 : 1;
+  const haut = [], bas = [];
+  for (let i = 0; i <= nh; i++) { const t = i / nh * Math.PI / 2; haut.push(new T.Vector2(Math.max(.001, R * Math.cos(t)), Hc * Math.sin(t))); }
+  for (let i = 0; i <= nb2; i++) { const t = i / nb2; bas.push(new T.Vector2(Math.max(.001, R * t), -Hc * .16 * Math.sin(t * Math.PI) + (1 - t) * Hc * .22)); }
+  const parts = [P(new T.LatheGeometry(haut, seg), couleur, 0, y), P(new T.LatheGeometry(bas, seg), dessous, 0, y)];
+  if (fin) parts.push(P(new T.TorusGeometry(R * .985, Hc * .055, 4, seg), couleur, 0, y, 0, 1, 1, 1, Math.PI / 2));
+  for (let i = 0; i < nb; i++) { // taches posées sur le dôme
+    const a = i * 2.4, t = .25 + (i / nb) * 1.15, x = R * Math.cos(t), h = Hc * Math.sin(t), s = R * (.1 + .07 * ((i * 7) % 3));
+    const n = new T.Vector3(Math.cos(t) / R * Math.sin(a), Math.sin(t) / Hc, Math.cos(t) / R * Math.cos(a)).normalize();
+    const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), n);
+    parts.push({ g: fin ? TACHE : GRAIN, c: new T.Color(taches), m: new T.Matrix4().compose(new T.Vector3(x * Math.sin(a), y + h, x * Math.cos(a)), q, new T.Vector3(s, R * .035, s)) });
+  }
+  return parts;
+}
+function pied(r, h, c, evase = 1.5, seg = 14, n = 6) {
+  const pts = []; for (let i = 0; i <= n; i++) { const t = i / n; pts.push(new T.Vector2(r * (1 + (evase - 1) * Math.pow(1 - t, 3) + .22 * Math.pow(t, 4)), h * t)); }
+  return P(new T.LatheGeometry(pts, seg), c);
+}
+const COULEURS = [ // chapeau, dessous, taches, pied
+  ['#f0563f', '#ffd9a6', '#fff3d6', '#fff0d2'], ['#17a7a0', '#c9f2dc', '#ffe46b', '#fdeccb'], ['#ff9b2f', '#ffe7b0', '#fff6dd', '#ffe9cc'],
+  ['#d9418c', '#ffd0dc', '#ffe9f0', '#fff0dc'], ['#6a57c9', '#d9d2ff', '#8ff0e0', '#efe6ff']];
+
+function creeDecor(scene) {
+  // relief
+  const pos = [], col = [], idx = [], c = new T.Color(), herbe = new T.Color('#5dbb52'), mousse = new T.Color('#2f9a6b'), clair = new T.Color('#b5d94c'), sable = new T.Color('#ffdf9a'), terre = new T.Color('#e5b06c');
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+    const x = i * PAS - TAILLE / 2, z = j * PAS - TAILLE / 2, h = H[j * (N + 1) + i], b = bruit(x / 9 + 50, z / 9);
+    pos.push(x, h, z);
+    c.copy(herbe).lerp(mousse, lisse(.45, .8, b)).lerp(clair, lisse(.45, .15, b) * .7).lerp(sable, lisse(1.7, .5, h));
+    for (const m of Monde.maisons) {
+      const d = Math.hypot(x - m.x, z - m.z), a = Math.abs(ecart(Math.atan2(x - m.x, z - m.z), m.porte));
+      if (d < 7.5 || (d < 15 && a * d < 2.6)) c.lerp(terre, .75);
+    }
+    col.push(c.r, c.g, c.b);
+    if (i < N && j < N) { const k = j * (N + 1) + i; idx.push(k, k + N + 1, k + 1, k + 1, k + N + 1, k + N + 2); }
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const sol = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true })); sol.receiveShadow = true; scene.add(sol);
+  const eau = new T.Mesh(new T.CircleGeometry(520, 48).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#35bfc0', transparent: true, opacity: .86 })); eau.position.y = .35; scene.add(eau); Monde.eau = eau;
+
+  const m4 = new T.Matrix4(), q = new T.Quaternion(), Y = new T.Vector3(0, 1, 0);
+  const instances = (geo, liste, ombre = true, mat = matCouleurs) => {
+    const im = new T.InstancedMesh(geo, mat, liste.length); im.castShadow = ombre; im.receiveShadow = true; im.frustumCulled = false;
+    liste.forEach((o, i) => im.setMatrixAt(i, m4.compose(new T.Vector3(o.x, o.y, o.z), q.setFromAxisAngle(Y, o.a || 0), new T.Vector3(o.e || 1, o.ey || o.e || 1, o.e || 1)))); scene.add(im); return im;
+  };
+  // champignons géants
+  const M = Monde.geants[0], C0 = COULEURS[0];
+  const mega = new T.Mesh(fusion([pied(M.r, M.h + 1.2, C0[3]), ...chapeau(M.R, M.H, M.h, C0[0], C0[1], C0[2], 22, 44), P(new T.TorusGeometry(M.r * 1.25, .5, 8, 24), '#ffd9a6', 0, M.h * .66, 0, 1, 1, 1, Math.PI / 2)]), matDouble);
+  mega.position.set(M.x, M.y, M.z); mega.castShadow = mega.receiveShadow = true; scene.add(mega);
+  for (let v = 1; v <= 4; v++) {
+    const K = COULEURS[v], l = Monde.geants.filter(o => o.v === v && !o.mega).map(o => ({ ...o, a: o.x }));
+    instances(fusion([pied(.85, 6.8, K[3]), ...chapeau(4.3, 2.6, 6.2, K[0], K[1], K[2], 12)]), l, true, matDouble);
+  }
+  // champignons-trampolines
+  Monde.maillesRebond = Monde.rebonds.map(b => {
+    const o = new T.Mesh(Monde.geoRebond || (Monde.geoRebond = fusion([pied(.55, .75, '#fff0d2', 1.3), ...chapeau(1.7, .65, .6, '#ffe14d', '#fff3c0', '#ff7a4d', 9, 22), P(new T.TorusGeometry(1.1, .09, 6, 22), '#ff7a4d', 0, 1.12, 0, 1, 1, 1, Math.PI / 2)])), matCouleurs);
+    o.position.set(b.x, b.y, b.z); o.castShadow = true; scene.add(o); return o;
+  });
+  // petites plantes sans collision
+  const seme = (n, min, max) => { const l = []; let g2 = 0; while (l.length < n && g2++ < n * 6) { const a = alea() * 6.283, r = Math.sqrt(alea()) * 104, x = Math.sin(a) * r, z = Math.cos(a) * r; if (maisonIci(x, z, 7.5) || hauteur(x, z) < 1.2) continue; l.push({ x, y: hauteur(x, z) - .04, z, a: alea() * 6.28, e: min + alea() * (max - min) }); } return l; };
+  const brin = new T.ConeGeometry(.09, .75, 3, 1, true);
+  instances(fusion([0, 1, 2, 3, 4].map(i => P(brin, i % 2 ? '#3fae5a' : '#8fd05a', Math.sin(i * 1.3) * .22, .3, Math.cos(i * 1.3) * .22, 1, .7 + i * .12, 1, Math.cos(i * 1.3) * .35, 0, -Math.sin(i * 1.3) * .35))), seme(1300, .7, 1.7), false);
+  for (const k of [1, 2, 3, 4]) { const K = COULEURS[k]; instances(fusion([pied(.09, .42, K[3], 1.5, 5, 2), ...chapeau(.3, .22, .36, K[0], K[1], K[2], 4, 8)]), seme(70, .8, 2.4), false); }
+  instances(fusion([P(new T.CylinderGeometry(1, 1, 1, 3, 1, true), '#3fae5a', 0, .3, 0, .035, .6, .035), ...[0, 1, 2, 3, 4].map(i => P(GRAIN, '#ffffff', Math.sin(i * 1.257) * .15, .62, Math.cos(i * 1.257) * .15, .11, .05, .11)), P(GRAIN, '#ffc93c', 0, .65, 0, .09)]), seme(240, .8, 1.5), false);
+  // rochers de bord de mer
+  const rocs = []; for (let i = 0; i < 60; i++) { const a = i / 60 * 6.283 + alea() * .1, r = 111 + alea() * 9; rocs.push({ x: Math.sin(a) * r, z: Math.cos(a) * r, y: 0, a: alea() * 6, e: 1.2 + alea() * 3 }); }
+  instances(new T.DodecahedronGeometry(1), rocs, false, toon({ color: '#8f9bb0' }));
+
+  // maisons
+  for (const m of Monde.maisons) {
+    const K = COULEURS[1 + m.v], g = new T.Group(); g.position.set(m.x, m.y, m.z); g.rotation.y = m.porte; // porte vers +z local
+    const mur = new T.CylinderGeometry(MUR, MUR + .35, HAUT_MUR + .3, 40, 1, true, PORTE, 2 * Math.PI - 2 * PORTE);
+    m.matMur = toon({ color: '#fff0d2', side: T.DoubleSide, transparent: true });
+    m.mur = new T.Mesh(mur, m.matMur); m.mur.position.y = HAUT_MUR / 2; m.mur.castShadow = m.mur.receiveShadow = true; g.add(m.mur);
+    m.toit = new T.Mesh(fusion([...chapeau(7.6, 4, HAUT_MUR, K[0], K[1], K[2], 15, 36), P(TUBE, '#e5b06c', 3, 8, -2, .55, 2.2, .55), P(TUBE, '#c98a4b', 3, 9.1, -2, .7, .3, .7)]), matDouble); m.toit.castShadow = true; g.add(m.toit);
+    const p = Math.sin(PORTE) * MUR, zp = Math.cos(PORTE) * MUR, parts = [P(TUBE, '#d99a5b', 0, .03, 0, MUR, .1, MUR)];
+    for (const s of [-1, 1]) parts.push(P(TUBE, '#c98a4b', s * p, HAUT_MUR / 2, zp, .3, HAUT_MUR, .3), P(PETITE, '#ffe46b', s * (p + .1), 3.4, zp + .55, .32, .4, .32));
+    parts.push(P(CUBE, '#c98a4b', 0, HAUT_MUR - .35, zp, p * 2 + .5, .55, .5));
+    for (const a of [1.35, -1.35, 2.3, -2.3]) { // fenêtres rondes
+      const x = Math.sin(a) * (MUR + .2), z = Math.cos(a) * (MUR + .2);
+      parts.push(P(TUBE, '#ffe88a', x, 2.6, z, .7, .16, .7, Math.PI / 2, 0, -a), P(new T.TorusGeometry(.75, .13, 6, 18), '#c98a4b', x, 2.6, z, 1, 1, 1, 0, a, 0));
+    }
+    // mobilier : tapis, table-champignon, tabourets
+    parts.push(P(TUBE, K[0], 0, .1, .4, 2.3, .04, 2.3), P(TUBE, K[1], 0, .12, .4, 1.6, .04, 1.6), P(TUBE, '#fff0d2', 0, .1, -4, .25, 1.5, .25), P(BOULE, '#f0563f', 0, .8, -4, .8, .3, .8));
+    for (let i = 0; i < 5; i++) parts.push(P(TUBE, '#f3dcae', (i % 2 - .5) * .9, .04, MUR + 1.2 + i * 1.7, .75, .08, .6));
+    const deco = new T.Mesh(fusion(parts), matCouleurs); deco.castShadow = deco.receiveShadow = true; g.add(deco); scene.add(g);
+  }
+}
