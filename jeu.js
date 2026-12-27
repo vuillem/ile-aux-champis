@@ -250,7 +250,7 @@ function majCourse(dt) {
     if (p.y < E[p.etape].bas - 9) renait(p);
     if (p.z > Monde.arrivee && p.y > p.yEtape - 1 && !S.arrives.includes(p)) {
       S.arrives.push(p); eclat(p.x, p.y + 2, p.z, ['#ffd23c', '#f0563f', '#17a7a0'], 26, 7, .2, 1.2);
-      if (p.humain) finit(S.arrives.length); else if (!S.finie) { journal(`${p.nom} est arrivé`); if (S.arrives.length === 1) { S.limite = 60; annonce(`${p.nom} arrive en premier !`); message('Finis ta course : il te reste 60 secondes.', 4); Sons.joue('zone'); } }
+      if (p.humain) finit(S.arrives.length); else if (!S.finie) { journal(`${p.nom} est arrivé`); if (S.arrives.length === 1) { S.limite = 60; annonce(`${p.nom} arrive en premier !`); message('Finis ta course : il te reste 60 secondes.', 6); Sons.joue('zone'); } }
     }
   }
   if (S.limite > 0 && !S.finie) { S.limite -= dt; if (S.limite <= 0) finit(rangCourse(S.moi)); }
@@ -497,7 +497,7 @@ function anime(p, dt) {
   const m = S.moi, loin = m && hypot(p.x - m.x, p.z - m.z) > 45; if (p.loin !== loin) { p.loin = loin; p.modele.traverse(o => { if (o.isMesh) o.castShadow = !loin; }); }
 }
 function avance(dt) {
-  if (S.etat !== 'jeu') return; if (S.depart > 0) { const a = Math.ceil(S.depart); S.depart -= dt; const b = Math.ceil(S.depart); if (b !== a) { annonce(b > 0 ? String(b) : 'Partez !'); Sons.joue(b > 0 ? 'touche' : 'coffre'); } }
+  if (S.etat !== 'jeu') return; if (S.depart > 0) { const a = Math.ceil(S.depart); S.depart -= dt; const b = Math.ceil(S.depart); if (b !== a) { annonce(b > 0 ? String(b) : 'Partez !', true); Sons.joue(b > 0 ? 'touche' : 'coffre'); } }
   S.temps += dt; if (S.course) majObstacles(dt, S.temps); else majZone(dt);
   for (const p of S.persos) {
     if (p.vivant) {
@@ -528,7 +528,8 @@ function centreOmbre(x, y, z) { soleil.target.position.set(Math.round(x), y, Mat
 
 /* ---------- affichage ---------- */
 function message(t, d = 3.2) { const m = $('message'); m.textContent = t; m.classList.add('la'); clearTimeout(message.t); message.t = setTimeout(() => m.classList.remove('la'), d * 1000); }
-function annonce(t) { const m = $('annonce'); m.textContent = t; m.classList.remove('la'); void m.offsetWidth; m.classList.add('la'); }
+$('annonce').addEventListener('animationend', e => e.target.classList.remove('la'));
+function annonce(t, compte = false) { const m = $('annonce'); m.textContent = t; m.classList.toggle('compte', compte); m.classList.remove('la'); void m.offsetWidth; m.classList.add('la'); }
 function journal(t, moi) { const l = document.createElement('p'); l.textContent = t; if (moi) l.className = 'moi'; $('journal').append(l); while ($('journal').children.length > 3) $('journal').firstChild.remove(); setTimeout(() => l.remove(), 5000); }
 const chiffres = Array.from({ length: 10 }, () => { const e = document.createElement('b'); e.className = 'chiffre'; $('hud').append(e); return { e, t: 0 }; }); let ic = 0;
 function chiffre(v, n, bouclier) { const c = chiffres[ic = (ic + 1) % 10]; Object.assign(c, { t: .8, x: v.x + hasard(-.4, .4), y: v.y + 2.1, z: v.z }); c.e.textContent = n; c.e.style.color = bouclier ? '#8fe9ff' : '#fff'; }
