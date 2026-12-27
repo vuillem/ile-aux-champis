@@ -32,7 +32,7 @@ const MELANGE = { facile: ['debutant', 'batisseur', 'debutant', 'fonceur', 'debu
 const ZONES = [ // attente, durée du rétrécissement, nouveau rayon, dégâts par seconde
   [45, 30, 68, 2], [28, 25, 40, 3], [22, 20, 20, 5], [15, 18, 8, 7], [12, 15, 0, 9]];
 const ENTRE_BOTS = .16, TREVE = 14; // dégâts entre adversaires, et secondes de calme au début pour tous
-const GRAVITE = 25, SAUT = 10.5, REBOND = 21, VITESSE = 7.4, VITESSE_BOT = 5.9, VITESSE_COURSE = 7.2, PV_PLANCHE = 55, MAX_PLANCHES = 30;
+const GRAVITE = 25, SAUT = 10.5, REBOND = 21, VITESSE = 7.4, VITESSE_BOT = 5.9, VITESSE_COURSE = 7.2, PV_PLANCHE = 55, PV_POTEAU = 40, MAX_PLANCHES = 30;
 const NOMS = ['Pistache', 'Biscuit', 'Noisette', 'Tornade', 'Caramel', 'Bouton', 'Pépin', 'Flocon', 'Réglisse', 'Cannelle', 'Zébulon', 'Plume', 'Mistral', 'Praline', 'Cactus', 'Moustache'];
 /* =============================================================== */
 
@@ -175,7 +175,7 @@ function construit(p, angle) {
   p.planches--; r.pv = PV_PLANCHE; r.par = p; r.t = 0;
   r.g = new T.Group(); r.g.position.set(r.x, r.y, r.z); r.g.rotation.y = r.a;
   r.mat = toon({ vertexColors: true }); const m = new T.Mesh(r.type === 'rampe' ? geoRampe : geoPlat, r.mat); m.castShadow = m.receiveShadow = true; r.g.add(m);
-  const h = r.y - hauteur(r.x, r.z) + (r.type === 'rampe' ? MONTEE / 2 : 0) - .2; if (h > .6 && h < 30) { const t = new T.Mesh(geoTige, matCouleurs); t.scale.set(1, h, 1); t.position.y = -h + (r.type === 'rampe' ? MONTEE / 2 : 0) - .2; t.castShadow = true; r.g.add(t); }
+  const h = r.y - hauteur(r.x, r.z) + (r.type === 'rampe' ? MONTEE / 2 : 0) - .2; if (h > .6 && h < 30) { const t = new T.Mesh(geoTige, matCouleurs), haut = (r.type === 'rampe' ? MONTEE / 2 : 0) - .2; t.scale.set(1.35, h, 1.35); t.position.y = haut - h; t.castShadow = true; r.g.add(t); r.poteau = { m: t, pv: PV_POTEAU, bas: r.y + haut - h, haut: r.y + haut }; }
   scene.add(r.g); Monde.constructions.push(r); if (Monde.constructions.length > 170) detruit(Monde.constructions[0]);
   if (!p.sol) { const h = dessusConstruction(r, p.x, p.z); if (h !== null && p.y > h - 2.2 && p.y < h + .3) { p.vy = 0; p.y = h + .02; } }
   Sons.joue('pose', attenue(p)); eclat(r.x, r.y + .5, r.z, ['#eeb673', '#fff3d6'], 6, 3); return true;
@@ -406,8 +406,17 @@ function explose(t) { // le souffle ne traverse pas le décor, et une planche en
     blesse(p, t.w.degats * (1 - .55 * d / t.w.splash) * abri * moi, t.par); if (!p.vivant) continue; p.vy = max(p.vy, p === t.par ? 7 : 5); p.sol = false; p.support = null;
   }
   for (const c of Monde.constructions.slice()) { // une planche proche casse d'un coup, même occupée ; plus loin, elle est seulement abîmée
-    if (c.par === t.par && c !== t.touche) continue; const d = loinDe(c, t.x, t.y, t.z); if (d < CASSE_PLANCHE) abime(c, PV_PLANCHE); else if (d < t.w.splash) abime(c, 28);
+    if (c.par === t.par && c !== t.touche) continue; const o = c.poteau, e = o ? hypot(t.x - c.x, t.y - min(o.haut, max(o.bas, t.y)), t.z - c.z) : 99; if (e < CASSE_PLANCHE) abimePoteau(c, PV_POTEAU); else if (e < t.w.splash) abimePoteau(c, 20);
+    const d = loinDe(c, t.x, t.y, t.z); if (d < CASSE_PLANCHE) abime(c, PV_PLANCHE); else if (d < t.w.splash) abime(c, 28);
   }
+}
+function abimePoteau(c, d) { // le poteau s'amincit, puis cède : sa planche bascule, avec tout ce qui repose dessus
+  const p = c.poteau; if (!p || p.pv <= 0) return; p.pv -= d; const e = 1.35 * (.45 + .55 * max(0, p.pv / PV_POTEAU)); p.m.scale.x = p.m.scale.z = e;
+  if (p.pv <= 0) { p.m.visible = false; c.chute = c.bascule = .3; eclat(c.x, (p.bas + p.haut) / 2, c.z, ['#fff0d2', '#e8cf9a'], 12, 4, .18); Sons.joue('casse', attenue(c) * .7); }
+}
+function poteauEntre(x0, y0, z0, x1, y1, z1, rayon, sauf) { // un tir touche-t-il un poteau ? (sauf ceux de « sauf »)
+  const dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz;
+  return Monde.constructions.find(c => { const p = c.poteau; if (!p || p.pv <= 0 || (sauf && c.par === sauf)) return false; const t = l2 ? min(1, max(0, ((c.x - x0) * dx + (c.z - z0) * dz) / l2)) : 0, y = y0 + (y1 - y0) * t; return y > p.bas && y < p.haut && hypot(x0 + dx * t - c.x, z0 + dz * t - c.z) < rayon; });
 }
 function abime(c, d) { c.pv -= d; c.mat.color.setScalar(.45 + .55 * max(0, c.pv / PV_PLANCHE)); if (c.pv <= 0) detruit(c); }
 function heurteDecor(t) { // obstacles mobiles de la course : boules, marteaux, barres
@@ -442,6 +451,8 @@ function majTirs(dt) {
         if (c) { t.x = px; t.y = py; t.z = pz; eclat(t.x, t.y, t.z, '#eeb673', 4, 3, .12, .4);
           if (t.vie) { const pente = c.type === 'rampe' ? MONTEE / COTE : 0, l = hypot(1, pente), nx = -sin(c.a) * pente / l, ny = 1 / l, nz = -cos(c.a) * pente / l, v = t.vx * nx + t.vy * ny + t.vz * nz; t.vx = (t.vx - 1.6 * v * nx) * .85; t.vy = (t.vy - 1.6 * v * ny) * .95; t.vz = (t.vz - 1.6 * v * nz) * .85; break; }
           fini = true; t.touche = c; if (!boum) abime(c, t.w.degats); }
+        else { const q = poteauEntre(px, py, pz, t.x, t.y, t.z, (t.par.humain ? .4 : .25) + (boum ? .1 : 0), boum && t.d > 1 ? null : t.par);
+          if (q) { fini = true; t.touche = q; eclat(t.x, t.y, t.z, '#fff0d2', 4, 3, .12, .4); if (!boum) abimePoteau(q, t.w.degats); } }
       }
     }
     if (t.vie && !fini && (t.vie -= dt) <= 0) fini = true;
@@ -619,7 +630,7 @@ function avance(dt) {
       bouge(p, dt); if (horsZone(p) && !S.finie) { p.brume = (p.brume || 0) + dt; if (p.brume > .5) { p.brume -= .5; blesse(p, ZONES[min(S.zone.phase, 4)][3] * .5, null); } }
     } anime(p, dt);
   }
-  bousculade(); if (S.course) majCourse(dt); majTirs(dt); majCoffres(dt); majButins(dt); for (const c of Monde.constructions.slice()) { if (c.chute !== undefined && (c.chute -= dt) <= 0) { detruit(c); continue; } c.t += dt; const e = min(1, .6 + c.t * 3); c.g.scale.set(e, 1, e); }
+  bousculade(); if (S.course) majCourse(dt); majTirs(dt); majCoffres(dt); majButins(dt); for (const c of Monde.constructions.slice()) { if (c.chute !== undefined && (c.chute -= dt) <= 0) { detruit(c); continue; } if (c.bascule) { const k = 1 - c.chute / c.bascule; c.g.rotation.x = k * k * .45; c.g.position.y = c.y - k * k * .8; } c.t += dt; const e = min(1, .6 + c.t * 3); c.g.scale.set(e, 1, e); }
   Monde.rebonds.forEach((b, i) => { b.anim = max(0, b.anim - dt * 1.8); const k = sin(b.anim * 18) * b.anim * .35; Monde.maillesRebond[i].scale.set(b.e * (1 + k), 1 - k, b.e * (1 + k)); });
   if (aides < AIDES[Monde.id].length && S.temps > AIDES[Monde.id][aides][0]) { if (garde.parties < 12 && S.moi.vivant) message(AIDES[Monde.id][aides][1], 5); aides++; }
   if (S.finie) { if (S.place === 1 && Math.random() < dt * 9) eclat(S.moi.x + hasard(-5, 5), S.moi.y + 5, S.moi.z + hasard(-5, 5), ['#f0563f', '#ffd23c', '#17a7a0', '#d9418c'], 14, 5, .16, 1.4); S.finie -= dt; if (S.finie <= 0) { S.finie = -1; ecranFin(); } }
