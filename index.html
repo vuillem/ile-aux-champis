@@ -111,13 +111,17 @@ h1{font-size:clamp(40px,7.5vw,78px)}
 #coffre-fort{grid-template-columns:1fr auto;overflow-y:auto;min-height:0;touch-action:pan-y;gap:8px 12px;align-items:center}#coffre-fort p:first-child,#coffre-fort label,.ligne,#code-dit{grid-column:1/3}.ligne{width:100%}
 .droite{width:92px}#chrono{font-size:12px}#rayon img{width:90px;height:90px}}
 @media(max-width:560px){#boutique .carton{padding:14px 12px}.tete h2{font-size:32px}.tete{gap:9px}#boutique .choix button{font-size:15px;padding:2px}#rayon{grid-template-columns:1fr 1fr}.ligne{flex-wrap:wrap}#code{min-width:0}}
-/* téléphone : messages en petit, sous les jauges, pour ne rien masquer */
+/* téléphone : vie en haut à gauche, armes tout en bas, messages sous les armes ; le centre reste libre */
 @media(max-height:520px),(max-width:560px){
-#message,#annonce:not(.compte){top:auto;bottom:calc(5px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100vw - 376px);font-size:12px;line-height:1.15;padding:4px 10px;border-radius:10px}
-#annonce:not(.compte){font-size:17px;line-height:1;padding:4px 0}#annonce.compte{top:10px;font-size:34px}.course #annonce.compte{top:46px}
-#annonce.la:not(.compte)~#message{opacity:0}
-.bas{bottom:calc(36px + env(safe-area-inset-bottom));gap:5px}.jauge{height:19px}.jauge span{font-size:12px;line-height:13px}.jauge.b{height:11px}#armes button{width:42px;height:42px}}
-@media(max-width:560px) and (orientation:portrait){.bas{bottom:222px}#message,#annonce:not(.compte){bottom:190px;max-width:94vw}.course #annonce.compte{top:100px}}
+.bas{display:contents}
+.jauge{position:absolute;left:12px;top:79px;width:148px;height:19px}.jauge.b{top:65px;height:11px}.jauge span{font-size:12px;line-height:13px}#journal{top:104px;font-size:12px}
+#armes{position:absolute;left:50%;bottom:27px;transform:translateX(-50%);gap:5px}#armes button{width:42px;height:42px;border-radius:12px;padding:3px}#armes .pris{transform:none}
+#message,#annonce:not(.compte){top:auto;bottom:3px;width:max-content;max-width:calc(100vw - 340px);font-size:12px;line-height:1.1;padding:3px 10px;border-radius:9px}
+#annonce:not(.compte){font-size:17px;line-height:1;padding:2px 0}#annonce.compte{top:10px;font-size:34px}.course #annonce.compte{top:46px}
+#annonce.la:not(.compte)~#message{opacity:0}}
+@media(max-width:560px) and (orientation:portrait){#message,#annonce:not(.compte){max-width:96vw}
+#b-tir{bottom:112px}#b-saut{bottom:84px}#b-construit{bottom:174px}#repere{bottom:102px}
+.course #piste{top:112px}.course #annonce.compte{top:136px}.course #journal{top:138px}}
 </style></head><body>
 <canvas id="scene"></canvas>
 <div id="toucher"></div>
@@ -145,5 +149,5 @@ h1{font-size:clamp(40px,7.5vw,78px)}
 <section id="pause" class="ecran" hidden><div class="carton"><h2>Pause</h2><button id="reprendre" class="gros">Reprendre</button><div class="liens"><button class="petit son">Son : oui</button><button id="quitter" class="petit">Quitter la partie</button></div></div></section>
 <section id="fin" class="ecran" hidden><div class="carton"><h2 id="f-titre"></h2><p id="f-place"></p><div class="bilan"><div><b id="f-score">0</b><span id="f-l-score">au dodo</span></div><div><b id="f-coffres">0</b>coffres</div><div><b id="f-victoires">0</b>victoires</div></div><p id="f-pieces"></p><button id="rejouer" class="gros">Rejouer</button><button id="f-menu" class="petit">Menu</button></div></section>
 <script>addEventListener('error',e=>{const b=document.getElementById('jouer');if(b&&b.disabled)b.textContent='Le jeu n\'a pas pu démarrer'});</script>
-<script src="lib/three.min.js"></script><script src="sons.js?v=4"></script><script src="monde.js?v=4"></script><script src="personnages.js?v=4"></script><script src="cartes.js?v=4"></script><script src="jeu.js?v=4"></script>
+<script src="lib/three.min.js"></script><script src="sons.js?v=5"></script><script src="monde.js?v=5"></script><script src="personnages.js?v=5"></script><script src="cartes.js?v=5"></script><script src="jeu.js?v=5"></script>
 </body></html>
