@@ -2,9 +2,9 @@
 {
 /* ================= réglages faciles à modifier ================= */
 const NIVEAUX = {
-  facile: { bots: 7, erreur: 3.4, degats: .3, reaction: 1.3, pause: 1.8, surJoueur: 1, repit: 32, aide: .30, planches: 20, course: .84 },
-  normal: { bots: 11, erreur: 2.3, degats: .36, reaction: .9, pause: 1.2, surJoueur: 2, repit: 24, aide: .20, planches: 14, course: .95 },
-  costaud: { bots: 15, erreur: 1.4, degats: .42, reaction: .6, pause: .9, surJoueur: 2, repit: 22, aide: .12, planches: 12, course: 1.03 } };
+  facile: { bots: 7, erreur: 3.4, degats: .3, reaction: 1.3, pause: 1.8, surJoueur: 1, repit: 32, aide: .30, planches: 20, course: .84, pousse: .25 },
+  normal: { bots: 11, erreur: 2.3, degats: .36, reaction: .9, pause: 1.2, surJoueur: 2, repit: 24, aide: .20, planches: 14, course: .95, pousse: .6 },
+  costaud: { bots: 15, erreur: 1.4, degats: .42, reaction: .6, pause: .9, surJoueur: 2, repit: 22, aide: .12, planches: 12, course: 1.03, pousse: 1.1 } };
 const ARMES = {
   bulles: { nom: 'Lance-bulles', couleur: '#4fd8ff', cadence: .17, degats: 8, vitesse: 46, portee: 42, taille: .2, ecart: .012, pref: 14 },
   spores: { nom: 'Souffle-spores', couleur: '#c6f04a', cadence: .85, degats: 8, vitesse: 40, portee: 17, taille: .16, ecart: .075, plombs: 7, pref: 7 },
@@ -129,6 +129,7 @@ function plan(p, angle) {
   return r;
 }
 function construit(p, angle) {
+  if (S.course) return false;
   if (p.planches < 1) { if (p.humain) message('Plus de planches ! Ouvre un coffre.'); return false; }
   const r = plan(p, angle); if (!r) return false;
   p.planches--; r.pv = PV_PLANCHE; r.par = p; r.t = 0;
@@ -163,7 +164,7 @@ function nouvellePartie() {
     const p = creePerso(i ? noms[i - 1] : 'Toi', i ? skins[i - 1] : garde.skin, !i), a = debut + i / n * 6.283, r = i ? hasard(30, 88) : 82;
     p.x = sin(a) * r; p.z = cos(a) * r; p.y = i ? hasard(30, 55) : 48; p.a = a + PI; if (!i) { p.planches = S.niveau.planches; p.pitch = -.35; }
     if (Monde.boite) { const r2 = i ? hasard(30, 66) : 58; p.x = sin(a) * r2; p.z = cos(a) * r2; if (abs(p.x) < 5) p.x = 6; if (abs(p.z) < 5) p.z = 6; p.y = i ? hasard(22, 36) : 34; }
-    if (S.course) { const rang = i ? i - (i <= (n >> 1) ? 1 : 0) : n >> 1; p.x = -7 + (rang % 6) * 2.8; p.z = -4 - (rang / 6 | 0) * 3; p.y = 0; p.a = 0; p.plane = false; p.pitch = -.12; p.vit = i ? S.niveau.course * hasard(.93, 1.06) : 1; if (!i) p.planches = 4; else p.planches = 0; p.etape = 0; p.yEtape = 0; }
+    if (S.course) { const rang = i ? i - (i <= (n >> 1) ? 1 : 0) : n >> 1; p.x = -7 + (rang % 6) * 2.8; p.z = -4 - (rang / 6 | 0) * 3; p.y = 0; p.a = 0; p.plane = false; p.pitch = -.12; p.vit = i ? S.niveau.course * hasard(.93, 1.06) : 1; p.planches = 0; p.attente = p.geste = p.protege = 0; p.pousseur = null; p.etape = 0; p.yEtape = 0; }
     if (i) { p.car = CARACTERES[MELANGE[garde.niveau][i - 1]] || CARACTERES.debutant; if (!S.course) { p.planches = p.car.planches; if (p.car.arme && Math.random() < .6) { p.armes.push(p.car.arme[Math.random() * p.car.arme.length | 0]); } } } else { p.car = CARACTERES.stratege; if (garde.arme) { p.armes.push(garde.arme); p.choix = garde.arme; } }
     S.persos.push(p);
   }
@@ -174,7 +175,7 @@ function nouvellePartie() {
   for (const rang of [0, 1]) { const l = Monde.blocs.filter(b => b.porte === rang), k = [0, 1, 2, 3].sort(() => Math.random() - .5); l.forEach((b, i) => { b.faux = k[i] < 2; }); }
   S.zone = { x: 0, z: 0, r: 112, phase: 0, attente: true, t: ZONES[0][0] }; prochaineZone();
   entree.joy = null; entree.tir = entree.saut = false; aides = 0;
-  $('journal').textContent = ''; $('annonce').classList.remove('la'); $('message').classList.remove('la'); $('menu').hidden = $('fin').hidden = $('pause').hidden = true; $('hud').hidden = false; mur.visible = !S.course; $('hud').classList.toggle('course', S.course); vitrine(false);
+  $('journal').textContent = ''; $('annonce').classList.remove('la'); $('message').classList.remove('la'); $('menu').hidden = $('fin').hidden = $('pause').hidden = true; $('hud').hidden = false; mur.visible = !S.course; $('hud').classList.toggle('course', S.course); $('b-construit').setAttribute('aria-label', S.course ? 'Pousser' : 'Construire'); $('b-construit').classList.remove('non'); S.tIcone = null; vitrine(false);
   armesHud(); garde.parties++; sauve();
 }
 function prochaineZone() {
@@ -217,6 +218,14 @@ function saute(p) { if (p.sol) { p.vy = SAUT; p.sol = false; p.support = null; i
 
 /* ---------- course : obstacles, drapeaux, arrivée ---------- */
 function choc(p, dx, dz, force, haut) { if (p.sonne > 0) return; const d = hypot(dx, dz) || 1; p.kx = dx / d * force; p.kz = dz / d * force; p.vy = haut; p.sol = false; p.support = null; p.sonne = .55; eclat(p.x, p.y + 1, p.z, ['#ffe46b', '#ffffff'], 9, 5, .14); Sons.joue('boing', p.humain ? 1 : attenue(p) * .6); }
+// pousser : un coup d'épaule vers l'avant ; celui qui vient d'être poussé est tranquille un instant
+const ATTENTE_POUSSE = 1.2, PORTEE_POUSSE = 2.7;
+const aPousser = p => S.persos.filter(v => { if (v === p || !v.vivant || v.sonne > 0 || v.protege > S.temps || S.arrives.includes(v)) return false; const dx = v.x - p.x, dz = v.z - p.z, d = hypot(dx, dz); return d < PORTEE_POUSSE && abs(v.y - p.y) < 1.8 && (dx * sin(p.a) + dz * cos(p.a)) > d * .4; });
+function pousse(p) {
+  if (!S.course || S.etat !== 'jeu' || S.depart > 0 || p.attente > 0 || p.sonne > 0 || S.arrives.includes(p)) return;
+  p.attente = ATTENTE_POUSSE; p.geste = .28; p.kx += sin(p.a) * 3; p.kz += cos(p.a) * 3; const L = aPousser(p); if (p.humain && !L.length) Sons.joue('saut');
+  for (const v of L) { const dx = v.x - p.x, dz = v.z - p.z, d = hypot(dx, dz) || 1; choc(v, dx / d + sin(p.a), dz / d + cos(p.a), 10, 4.5); v.protege = S.temps + 2.2; v.pousseur = p; v.tPousse = S.temps; if (v.humain) message(`${p.nom} t'a poussé !`, 1.6); }
+}
 function majObstacles(dt, t) {
   for (const b of Monde.mobiles) { const x = (b.x0 || 0) + sin(t * b.w + b.phi) * b.ampl; b.dx = x - b.x; b.x = x; b.m.position.x = x; }
   for (const b of Monde.dalles) { // dalles : elles tremblent, tombent, puis reviennent
@@ -247,7 +256,7 @@ const rangCourse = p => { const i = S.arrives.indexOf(p); return i >= 0 ? i + 1 
 function majCourse(dt) {
   for (const p of S.persos) {
     const E = Monde.etapes; while (p.sol && p.etape < E.length - 1 && p.z > E[p.etape + 1].z) { p.etape++; p.yEtape = E[p.etape].y; if (p.humain) message(E[p.etape].nom, 1.8); }
-    if (p.y < E[p.etape].bas - 9) renait(p);
+    if (p.y < E[p.etape].bas - 9) { const q = p.pousseur; if (q && S.temps - p.tPousse < 5) { q.score++; if (q.humain) annonce(`${p.nom} est tombé !`); } p.pousseur = null; renait(p); }
     if (p.z > Monde.arrivee && p.y > p.yEtape - 1 && !S.arrives.includes(p)) {
       S.arrives.push(p); eclat(p.x, p.y + 2, p.z, ['#ffd23c', '#f0563f', '#17a7a0'], 26, 7, .2, 1.2);
       if (p.humain) finit(S.arrives.length); else if (!S.finie) { journal(`${p.nom} est arrivé`); if (S.arrives.length === 1) { S.limite = 60; annonce(`${p.nom} arrive en premier !`); message('Finis ta course : il te reste 60 secondes.', 6); Sons.joue('zone'); } }
@@ -281,6 +290,7 @@ function penseCourse(b, dt) {
   }
   I.t2 = (I.t2 || 0) - dt; if (I.t2 <= 0) { I.t2 = 1; const m = hypot(b.x - I.ox, b.z - I.oz); I.ox = b.x; I.oz = b.z; I.coince = m < .5 ? I.coince + 1 : 0; if (I.coince > 2 && b.sol) { saute(b); I.x = undefined; I.coince = 0; } }
   b.mx += (dx * v - b.mx) * min(1, dt * 10); b.mz += (dz * v - b.mz) * min(1, dt * 10); if (dx || dz) b.a += ecart(Math.atan2(dx, dz), b.a) * min(1, dt * 9);
+  if (!(b.attente > 0) && Math.random() < dt * S.niveau.pousse * (w.mob ? .15 : 1)) { const c = aPousser(b); if (c.length && (!c.some(v => v.humain) || (S.temps > 12 && Math.random() < .5))) pousse(b); }
   // de temps en temps, une rafale sur quelqu'un juste devant
   I.tir = (I.tir === undefined ? hasard(6, 14) : I.tir) - dt; if (I.tir < 0) { const c = S.persos.find(p => p !== b && p.z > b.z + 2 && p.z < b.z + 14 && abs(p.x - b.x) < 5 && (!p.humain || S.temps > S.niveau.repit)); if (c && I.tir > -1) { const ex = c.x - b.x + hasard(-1, 1), ey = c.y - b.y, ez = c.z - b.z, n = hypot(ex, ey, ez); tire(b, ex / n, ey / n, ez / n); } else I.tir = hasard(8, 16); }
 }
@@ -363,7 +373,7 @@ function ouvre(c, p) {
   const dit = []; const manque = ORDRE_ARMES.filter(a => !p.armes.includes(a));
   if (manque.length && !c.sac && (p.armes.length === 1 || Math.random() < .65)) { const a = manque[Math.random() * manque.length | 0]; if (p.armes.length >= MAX_ARMES) { const j = p.armes.findIndex((x, i) => i > 0 && x !== p.choix); p.armes.splice(j, 1); } p.armes.push(a); if (p.humain || Math.random() < .5) p.choix = a; dit.push(ARMES[a].nom); if (p.humain) armesHud(); }
   if (p.pv < 70 || c.sac) { p.pv = min(100, p.pv + 40); dit.push('+40 vie'); } else { p.bouclier = min(100, p.bouclier + 40); dit.push('+40 bouclier'); }
-  p.planches = min(MAX_PLANCHES, p.planches + 5); dit.push('+5 planches'); if (p.humain) message(dit.join('  ·  '));
+  if (!S.course) { p.planches = min(MAX_PLANCHES, p.planches + 5); dit.push('+5 planches'); } if (p.humain) message(dit.join('  ·  '));
 }
 function majCoffres(dt) {
   for (const c of S.coffres) {
@@ -476,13 +486,14 @@ function joue(p, dt) {
     }
     const l = hypot(dx, dy, dz) || 1; tire(p, dx / l, dy / l, dz / l);
   }
+  if (S.course) { fantome.visible = false; $('b-construit').classList.toggle('non', p.attente > 0); return; }
   const r = p.plane ? null : plan(p, p.a); fantome.visible = !!r && p.planches > 0 && entree.apercu > 0; entree.apercu -= dt;
   if (r) { fantome.geometry = r.type === 'rampe' ? geoRampe : geoPlat; fantome.position.set(r.x, r.y + .02, r.z); fantome.rotation.y = r.a; }
   if (S.tIcone !== (r ? r.type : '')) { S.tIcone = r ? r.type : ''; $('b-construit').dataset.type = r ? r.type : 'rampe'; $('b-construit').classList.toggle('non', !r); }
 }
 let aides = 0; const AIDES = {
   ile: [[.8, 'Pouce gauche : avancer. Glisse à droite : regarder.'], [9, 'Fouille les maisons champignons !'], [18, 'Bouton marron : tu construis pour monter.'], [27, 'Saute sur les champignons jaunes : boing !']],
-  course: [[.3, 'Cours jusqu\'à l\'arche dorée. Premier arrivé, gagné !'], [14, 'Si tu tombes, tu repars du dernier drapeau.'], [24, 'Bouton marron : une planche pour éviter un trou.']],
+  course: [[.3, 'Cours jusqu\'à l\'arche dorée. Premier arrivé, gagné !'], [7, 'Bouton marron : pousse les autres !'], [16, 'Si tu tombes, tu repars du dernier drapeau.']],
   maison: [[.8, 'Tu es minuscule ! Plane vers une boîte ou un meuble.'], [9, 'Fouille les boîtes : elles cachent des coffres.'], [18, 'Les piles de livres et les planches servent à grimper.']] };
 
 /* ---------- boucle ---------- */
@@ -491,9 +502,9 @@ function anime(p, dt) {
   if (!p.vivant) { // on s'envole dans une bulle
     p.fin -= dt; const k = 2.2 - p.fin; p.y += dt * 4; p.modele.rotation.y += dt * 3; p.bulle.position.set(p.x, p.y + .95, p.z); if (p.fin <= 0 && p.g.visible) { p.g.visible = p.bulle.visible = false; eclat(p.x, p.y + 1, p.z, '#bff6ff', 12, 4); } p.modele.scale.setScalar(max(.5, 1 - k * .2)); return;
   }
-  p.para.visible = p.plane; p.flash = max(0, (p.flash || 0) - dt); p.recul = max(0, (p.recul || 0) - dt); const e = 1 + p.flash * .9; p.modele.scale.set(e, 1 / e, e);
+  p.para.visible = p.plane; p.flash = max(0, (p.flash || 0) - dt); p.recul = max(0, (p.recul || 0) - dt); p.attente = max(0, (p.attente || 0) - dt); p.geste = max(0, (p.geste || 0) - dt); const e = 1 + p.flash * .9; p.modele.scale.set(e, 1 / e, e);
   p.modele.rotation.x = p.sonne > 0 ? -p.sonne * 1.6 : 0; const c = p.ia.cible, vise = p.humain ? p.pitch : c ? Math.atan2(c.y - p.y, hypot(c.x - p.x, c.z - p.z)) : 0;
-  poseModele(p.M, p.choix, p.plane); marcheModele(p.M, p.pas, va, p.sol, vise, p.recul);
+  poseModele(p.M, p.choix, p.plane); marcheModele(p.M, p.pas, va, p.sol, vise, p.recul - p.geste * 1.8); if (p.geste) p.M.torse.rotation.x += p.geste * 1.6;
   const m = S.moi, loin = m && hypot(p.x - m.x, p.z - m.z) > 45; if (p.loin !== loin) { p.loin = loin; p.modele.traverse(o => { if (o.isMesh) o.castShadow = !loin; }); }
 }
 function avance(dt) {
@@ -643,7 +654,7 @@ function bouton(id, bas, haut) {
 // en gardant le doigt sur « tirer », on peut aussi viser en glissant
 bouton('b-tir', e => { entree.tir = true; if (!entree.regard) entree.regard = { id: e.pointerId, x: e.clientX, y: e.clientY }; }, () => { entree.tir = false; });
 bouton('b-saut', () => { entree.saut = true; }, () => { entree.saut = false; });
-const pose = () => { const p = S.moi; entree.apercu = 2.5; if (p && p.vivant && !p.plane) construit(p, p.a); };
+const pose = () => { const p = S.moi; if (S.course) { if (p && p.vivant) pousse(p); return; } entree.apercu = 2.5; if (p && p.vivant && !p.plane) construit(p, p.a); };
 bouton('b-construit', pose);
 addEventListener('keydown', e => { if (S.etat !== 'jeu') return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(e.code)) e.preventDefault(); if (e.repeat) return; entree.touches[e.code] = true; if (e.code === 'KeyE') pose(); if (e.code === 'KeyP' || e.code === 'Escape') pause(true); const n = +e.key; if (n >= 1 && S.moi.armes[n - 1]) { S.moi.choix = S.moi.armes[n - 1]; armesHud(); } });
 addEventListener('keyup', e => { entree.touches[e.code] = false; });
@@ -678,5 +689,5 @@ function dessine(dt, t) {
 }
 entree.apercu = 0; photographie(ORDRE_ARMES.map(a => { const g = new T.Group(), m = new T.Mesh(geoArmes[a], matDouble), b = new T.Box3().setFromBufferAttribute(geoArmes[a].attributes.position), c = b.getCenter(new T.Vector3()), l = b.getSize(new T.Vector3()); m.position.copy(c).negate(); g.add(m); g.rotation.set(.18, PI / 2 + .35, 0, 'XYZ'); return [a, g, max(l.y, l.z) * 2.15 + .25, 0]; }));
 changeCarte(garde.carte); vitrine(true); affNiveau(); $('jouer').disabled = false; $('jouer').textContent = 'Jouer'; requestAnimationFrame(image);
-window.__jeu = { tire, S, Monde, garde, entree, avance, dessine, nouvellePartie, construit, plan, camera, soleil, rendu, scene, vitrine, changeCarte, choisitCarte, SKINS, ARMES, codeSauvegarde, restaure, boutique, tireCoffres };
+window.__jeu = { tire, pousse, S, Monde, garde, entree, avance, dessine, nouvellePartie, construit, plan, camera, soleil, rendu, scene, vitrine, changeCarte, choisitCarte, SKINS, ARMES, codeSauvegarde, restaure, boutique, tireCoffres };
 }

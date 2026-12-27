@@ -11,7 +11,7 @@ Petit jeu 3D pour enfants (deux batailles et une course d'obstacles), jouable da
 
 Aucune installation : servir le dossier tel quel (GitHub Pages, par exemple). Le jeu ne charge rien depuis d'autres sites : Three.js 0.160.0 (licence MIT) et les polices Lilita One et Nunito (licence OFL) sont dans `lib/`.
 
-Clavier : ZQSD ou flèches, Espace pour sauter, E pour construire, F ou clic pour tirer, 1 à 4 pour changer d'arme.
+Clavier : ZQSD ou flèches, Espace pour sauter, E pour construire (ou pousser, dans la course), F ou clic pour tirer, 1 à 4 pour changer d'arme.
 
 Les pièces se gagnent en jouant, sans argent réel. Elles sont enregistrées dans le navigateur de l'appareil ; un code affiché dans la boutique permet de les retrouver ailleurs.
 

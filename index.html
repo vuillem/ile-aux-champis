@@ -64,6 +64,7 @@ h2{font-size:54px;color:var(--rouge)}
 #b-construit{right:138px;bottom:148px;width:92px;height:92px;background:#e0a05c}
 #b-construit.non{opacity:.5}
 #b-construit .plat,#b-construit[data-type=plateforme] .rampe{display:none}#b-construit[data-type=plateforme] .plat{display:block}
+#b-construit .main,.course #b-construit .rampe,.course #b-construit .plat,.course #t-planches{display:none!important}.course #b-construit .main{display:block!important}
 #t-planches{position:absolute;right:-8px;top:-8px;background:var(--creme);border:3px solid var(--encre);border-radius:14px;min-width:34px;padding:0 6px;font-size:17px}
 #joy{position:absolute;width:132px;height:132px;margin:-66px;border-radius:50%;background:#fff5;border:4px solid #fffa;opacity:0}#joy.la{opacity:1}
 #manche{position:absolute;inset:34px;border-radius:50%;background:var(--creme);border:4px solid var(--encre)}
@@ -134,7 +135,7 @@ h1{font-size:clamp(40px,7.5vw,78px)}
   <div class="droite"><canvas id="carte" width="340" height="340"></canvas><div id="chrono"></div></div>
   <div id="annonce" role="status"></div><div id="message" role="status"></div>
   <div class="bas"><div id="armes"></div><div class="jauge b"><i id="bouclier"></i></div><div class="jauge"><i id="pv"></i><span id="t-pv">100</span></div></div>
-  <button id="b-construit" class="rond" data-type="rampe" aria-label="Construire"><svg viewBox="0 0 48 48" stroke="#3a1d16" stroke-width="3.5" stroke-linejoin="round" fill="#fff3d6"><path class="rampe" d="M4 40 44 10v30Z"/><path class="plat" d="M4 20h40v9H4ZM10 29v13M38 29v13"/></svg><span id="t-planches">10</span></button>
+  <button id="b-construit" class="rond" data-type="rampe" aria-label="Construire"><svg viewBox="0 0 48 48" stroke="#3a1d16" stroke-width="3.5" stroke-linejoin="round" fill="#fff3d6"><path class="rampe" d="M4 40 44 10v30Z"/><path class="plat" d="M4 20h40v9H4ZM10 29v13M38 29v13"/><g class="main"><path d="M12 25V13a3 3 0 0 1 6 0v-3a3 3 0 0 1 6 0v0a3 3 0 0 1 6 0v4a3 3 0 0 1 6 0v17c0 7-5 12-12 12-6 0-9-3-12-8L6 28c-2-4 3-6 6-3Z"/><path d="M18 12v11M24 11v12M30 13v10" fill="none"/></g></svg><span id="t-planches">10</span></button>
   <button id="b-saut" class="rond" aria-label="Sauter"><svg viewBox="0 0 48 48"><path d="M24 5 43 26H31v17H17V26H5Z" fill="#fff3d6" stroke="#3a1d16" stroke-width="3.5" stroke-linejoin="round"/></svg></button>
   <button id="b-tir" class="rond" aria-label="Tirer"><svg viewBox="0 0 48 48" fill="none" stroke="#fff3d6" stroke-width="5" stroke-linecap="round"><circle cx="24" cy="24" r="14"/><path d="M24 3v12M24 33v12M3 24h12M33 24h12"/></svg></button>
 </div>
@@ -149,5 +150,5 @@ h1{font-size:clamp(40px,7.5vw,78px)}
 <section id="pause" class="ecran" hidden><div class="carton"><h2>Pause</h2><button id="reprendre" class="gros">Reprendre</button><div class="liens"><button class="petit son">Son : oui</button><button id="quitter" class="petit">Quitter la partie</button></div></div></section>
 <section id="fin" class="ecran" hidden><div class="carton"><h2 id="f-titre"></h2><p id="f-place"></p><div class="bilan"><div><b id="f-score">0</b><span id="f-l-score">au dodo</span></div><div><b id="f-coffres">0</b>coffres</div><div><b id="f-victoires">0</b>victoires</div></div><p id="f-pieces"></p><button id="rejouer" class="gros">Rejouer</button><button id="f-menu" class="petit">Menu</button></div></section>
 <script>addEventListener('error',e=>{const b=document.getElementById('jouer');if(b&&b.disabled)b.textContent='Le jeu n\'a pas pu démarrer'});</script>
-<script src="lib/three.min.js"></script><script src="sons.js?v=5"></script><script src="monde.js?v=5"></script><script src="personnages.js?v=5"></script><script src="cartes.js?v=5"></script><script src="jeu.js?v=5"></script>
+<script src="lib/three.min.js"></script><script src="sons.js?v=6"></script><script src="monde.js?v=6"></script><script src="personnages.js?v=6"></script><script src="cartes.js?v=6"></script><script src="jeu.js?v=6"></script>
 </body></html>
