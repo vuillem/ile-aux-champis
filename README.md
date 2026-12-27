@@ -14,3 +14,5 @@ Aucune installation : servir le dossier tel quel (GitHub Pages, par exemple). Le
 Clavier : ZQSD ou flèches, Espace pour sauter, E pour construire, F ou clic pour tirer, 1 à 4 pour changer d'arme.
 
 Les pièces se gagnent en jouant, sans argent réel. Elles sont enregistrées dans le navigateur de l'appareil ; un code affiché dans la boutique permet de les retrouver ailleurs.
+
+`essai.html` et `essai.js` : essai de connexion entre appareils, en vue d'un mode à plusieurs. Cette page seule utilise un service extérieur (mise en relation PeerJS, plus un serveur Google qui aide les appareils à se trouver) ; la bibliothèque PeerJS 1.5.5 (licence MIT) est dans `lib/`.
