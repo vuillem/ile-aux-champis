@@ -34,6 +34,7 @@ const Sons = {
       case 'splash': this.bruit(1300, .38, .5 * v); this.note(150, 50, .3, .35 * v); break;
       case 'touche': this.note(900, 1500, .07, .2 * v, 'square'); break;
       case 'aie': this.note(330, 170, .16, .3, 'sawtooth'); break;
+      case 'choc': this.note(230, 110, .12, .28 * v, 'triangle'); this.bruit(700, .08, .16 * v); break;
       case 'boing': this.note(130, 620, .32, .4 * v, 'triangle'); break;
       case 'saut': this.note(260, 480, .12, .14); break;
       case 'pose': this.note(210, 130, .1, .35, 'square'); this.bruit(900, .1, .2); break;

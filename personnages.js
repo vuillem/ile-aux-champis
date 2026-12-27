@@ -78,19 +78,21 @@ const SKINS = [
   { nom: 'Samouraï', prix: 260, peau: '#e3b18a', cheveux: ['court', '#14121a'], haut: '#a8322f', manche: '#2b3350', bas: '#2b3350', chaussure: '#22252e', gant: '#22252e', coiffe: ['samourai', '#a8322f', '#ffd23c'], epaules: '#a8322f', robe: '#a8322f', bandes: '#ffd23c', ceinture: '#ffd23c', sabre: true },
   { nom: 'Licorne', prix: 300, peau: '#a86b45', cheveux: ['court', '#3a2618'], haut: '#ffffff', manche: '#ffffff', bas: '#ffffff', chaussure: '#ff8fc0', gant: '#ff8fc0', coiffe: ['licorne', '#ffffff'], ventre: '#ffd6ea', queue: '#c9a5ff', ceinture: '#ff8fc0' }
 ];
-const cacheSkin = {};
+const cacheSkin = {}, COU = 1.45;
 function geometriesSkin(i) {
   if (cacheSkin[i]) return cacheSkin[i];
   const s = SKINS[i], L = s.large || 1, sombre = c => new T.Color(c).multiplyScalar(.7);
   const profil = pts => new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), 16);
   const torse = profil([[.001, .8], [.15, .8], [.175, .88], [.158, 1.0], [.18, 1.14], [.208, 1.27], [.19, 1.36], [.1, 1.42], [.07, 1.44]]);
   const t = [P(torse, s.haut, 0, 0, 0, L, 1, .68 * L), P(profil([[.001, .78], [.13, .78], [.18, .84], [.172, .94], [.165, .96]]), s.bas, 0, 0, 0, L * 1.02, 1, .72 * L), P(TUBE, s.peau, 0, 1.45, 0, .065, .14, .065)];
+  const tete = [];
   if (!s.sansVisage) {
-    t.push(P(LOBE, s.peau, 0, TETE, 0, .205, .235, .215), P(LOBE, s.peau, 0, TETE - .1, .03, .15, .13, .16), P(PETITE, s.peau, 0, TETE - .025, .215, .028, .035, .035));
-    for (const c of [-1, 1]) t.push(P(PETITE, s.peau, c * .205, TETE - .01, -.01, .03, .05, .035), P(PETITE, '#ffffff', c * .083, TETE + .03, .188, .046, .038, .025), P(PETITE, '#3a2a22', c * .08, TETE + .03, .209, .022, .027, .012), P(blocRond(.085, .02, .02, .008), s.cheveux[1] || '#3a2618', c * .085, TETE + .092, .2, 1, 1, 1, 0, 0, -c * .12));
-    t.push(P(new T.TorusGeometry(.05, .011, 6, 12, 1.9), '#a34a3c', 0, TETE - .062, .188, 1, 1, 1, .12, 0, -PI2 - .95));
+    tete.push(P(LOBE, s.peau, 0, TETE, 0, .205, .235, .215), P(LOBE, s.peau, 0, TETE - .1, .03, .15, .13, .16), P(PETITE, s.peau, 0, TETE - .025, .215, .028, .035, .035));
+    for (const c of [-1, 1]) tete.push(P(PETITE, s.peau, c * .205, TETE - .01, -.01, .03, .05, .035), P(PETITE, '#ffffff', c * .083, TETE + .03, .188, .046, .038, .025), P(PETITE, '#3a2a22', c * .08, TETE + .03, .209, .022, .027, .012), P(blocRond(.085, .02, .02, .008), s.cheveux[1] || '#3a2618', c * .085, TETE + .092, .2, 1, 1, 1, 0, 0, -c * .12));
+    tete.push(P(new T.TorusGeometry(.05, .011, 6, 12, 1.9), '#a34a3c', 0, TETE - .062, .188, 1, 1, 1, .12, 0, -PI2 - .95));
   }
-  t.push(...CHEVEUX[s.cheveux[0]](s.cheveux[1]), ...COIFFES[s.coiffe[0]](s.coiffe[1], s.coiffe[2]));
+  tete.push(...CHEVEUX[s.cheveux[0]](s.cheveux[1]));
+  for (const g of COIFFES[s.coiffe[0]](s.coiffe[1], s.coiffe[2])) { g.g.computeBoundingBox(); (g.g.boundingBox.clone().applyMatrix4(g.m).max.y < COU ? t : tete).push(g); } // ailes ou cols de la coiffe : sur le dos
   const devant = (w, h, y, c, r = .02, x = 0, z = .15) => P(blocRond(w, h, .03, r), c, x, y, z * L);
   if (s.sac) t.push(P(blocRond(.3, .36, .15, .06), s.sac, 0, 1.17, -.21 * L), P(blocRond(.22, .12, .06, .03), sombre(s.sac), 0, 1.1, -.29 * L), P(TORE(.15, .02, Math.PI), sombre(s.sac), .1, 1.2, 0, 1, 1.2, 1, 0, PI2, 0), P(TORE(.15, .02, Math.PI), sombre(s.sac), -.1, 1.2, 0, 1, 1.2, 1, 0, PI2, 0));
   if (s.ceinture) t.push(P(TUBE, s.ceinture, 0, .95, 0, .178 * L, .05, .13 * L), devant(.07, .07, .95, '#fff3d6', .015, 0, .13));
@@ -115,7 +117,7 @@ function geometriesSkin(i) {
   const avant = fusion([P(CAPS(.052 * L, .17), nu || s.court ? s.peau : m, 0, -.11), P(LOBE, gant, 0, -.27, 0, .055, .065, .06), ...(s.gant ? [P(TUBE, gant, 0, -.19, 0, .066, .05, .066)] : []), ...(s.bandes ? [P(TUBE, s.bandes, 0, -.1, 0, .057, .035, .057)] : [])]);
   const cuisse = fusion([P(new T.CylinderGeometry(.108 * L, .08 * L, .4, 12), s.short ? s.peau : s.bas, 0, -.2), P(LOBE, s.short ? s.peau : s.bas, 0, -.01, 0, .108 * L, .08, .108 * L), P(LOBE, s.short ? s.peau : s.bas, 0, -.42, .004, .082 * L), ...(s.short ? [P(new T.CylinderGeometry(.118, .118, .26, 12), s.bas, 0, -.12)] : [])]);
   const tibia = fusion([P(new T.CylinderGeometry(.082 * L, .062 * L, .36, 12), s.chaussette || s.bas, 0, -.18), P(LOBE, s.chaussette || s.bas, 0, -.1, -.018, .08 * L, .12, .08 * L), P(blocRond(.13, .11, .27, .05), s.chaussure, 0, -.4, .045), P(blocRond(.135, .035, .28, .015), sombre(s.chaussure), 0, -.443, .045), P(TUBE, s.chaussure, 0, -.32, 0, .076, .09, .076), ...(s.bandes ? [P(TUBE, s.bandes, 0, -.18, 0, .074, .035, .074)] : [])]);
-  return cacheSkin[i] = { torse: fusion(t), haut, avant, cuisse, tibia };
+  return cacheSkin[i] = { torse: fusion(t), tete: fusion(tete).translate(0, -COU, 0), haut, avant, cuisse, tibia };
 }
 
 /* ---------- armes-jouets : formes crédibles, couleurs et matières de jouet ---------- */
@@ -170,6 +172,7 @@ function creeModele(i) {
     const cuisse = m(G.cuisse, modele, c * .095 * large, .9, 0), tibia = m(G.tibia, cuisse, 0, -.42, 0); M.jambes.push({ cuisse, tibia });
     const epaule = m(G.haut, M.buste, c * .235 * large, 1.33 - BUSTE, 0), coude = m(G.avant, epaule, 0, -.27, 0); M.bras.push({ epaule, coude, cote: c });
   }
+  M.tete = m(G.tete, M.torse, 0, COU, 0); modele.rotation.order = 'XZY';
   M.arme = m(geoArmes.bulles, M.buste); M.pose = ''; return M;
 }
 function poseModele(M, arme, plane) {
@@ -177,11 +180,19 @@ function poseModele(M, arme, plane) {
   if (plane) { tendBras(g, .07, .62, .06); tendBras(d, -.07, .56, .06); return; }
   const t = TENUES_ARMES[arme]; M.arme.geometry = geoArmes[arme]; M.arme.position.set(...t.a); tendBras(d, ...t.d); tendBras(g, ...t.g);
 }
-function marcheModele(M, phase, va, sol, pitch, recul) {
+const REPOS = { lisse: 1, hanche: 0, tete: 0, tz: 0, choc: 0, vy: 0, t: 0 };
+function marcheModele(M, phase, va, sol, pitch, recul, A = REPOS) {
+  const s = Math.sin(phase), c = Math.cos(phase), k = A.lisse, calme = 1 - va;
   M.jambes.forEach(({ cuisse, tibia }, i) => {
-    const f = phase + i * Math.PI; if (sol) { cuisse.rotation.x = -Math.sin(f) * .85 * va; tibia.rotation.x = (.12 + Math.max(0, Math.cos(f)) * 1.25) * va; }
-    else { cuisse.rotation.x = i ? .15 : -.75; tibia.rotation.x = i ? .55 : 1; }
+    const f = phase + i * Math.PI; let u, v;
+    if (sol) { u = -Math.sin(f) * .98 * va - A.choc * .75; v = (.12 + Math.max(0, Math.cos(f)) * 1.4) * va + A.choc * 1.35; }
+    else if (A.vy > 1) { u = i ? .3 : -1.05; v = i ? .7 : 1.25; } // en montant, un genou levé
+    else { const b = Math.sin(A.t * 10 + i * Math.PI) * .3; u = (i ? .2 : -.45) + b; v = .55 - b; } // en tombant, les jambes battent
+    cuisse.rotation.x += (u - cuisse.rotation.x) * k; tibia.rotation.x += (v - tibia.rotation.x) * k;
   });
-  M.modele.position.y = sol ? Math.abs(Math.cos(phase)) * .06 * va - .035 * va : 0; M.torse.rotation.x = va * .07; M.torse.rotation.y = Math.sin(phase) * .06 * va;
-  M.buste.rotation.x = va * .05 - pitch * .75; M.buste.position.z = va * .08 - recul * .5;
+  const respire = Math.sin(A.t * 2.1) * calme;
+  M.modele.position.y = sol ? (Math.abs(c) * .085 - .04) * va - A.choc * .13 : 0; M.modele.rotation.y = A.hanche + s * .09 * va;
+  M.torse.rotation.set(va * .04 + respire * .012, -A.hanche * .7 - s * .2 * va, c * .035 * va + Math.sin(A.t * 1.1) * .018 * calme);
+  M.tete.rotation.set(-pitch * .4 - va * .05 + Math.abs(c) * .05 * va + A.choc * .25, -A.hanche * .3 + A.tete + s * .1 * va, -A.tz * .6 - c * .03 * va);
+  M.buste.rotation.set(va * .03 - pitch * .75 + respire * .015, -A.hanche - s * .16 * va, c * .05 * va); M.buste.position.set(0, BUSTE + respire * .006 - Math.abs(s) * .02 * va, va * .05 - recul * .5);
 }

@@ -2,9 +2,9 @@
 {
 /* ================= réglages faciles à modifier ================= */
 const NIVEAUX = {
-  facile: { bots: 7, erreur: 3.4, degats: .3, reaction: 1.3, pause: 1.8, surJoueur: 1, repit: 32, aide: .30, planches: 20, course: .84, pousse: .25 },
-  normal: { bots: 11, erreur: 2.3, degats: .36, reaction: .9, pause: 1.2, surJoueur: 2, repit: 24, aide: .20, planches: 14, course: .95, pousse: .6 },
-  costaud: { bots: 15, erreur: 1.4, degats: .42, reaction: .6, pause: .9, surJoueur: 2, repit: 22, aide: .12, planches: 12, course: 1.03, pousse: 1.1 } };
+  facile: { bots: 7, erreur: 3.4, degats: .3, reaction: 1.3, pause: 1.8, surJoueur: 1, repit: 32, aide: .30, planches: 20, course: .84 },
+  normal: { bots: 11, erreur: 2.3, degats: .36, reaction: .9, pause: 1.2, surJoueur: 2, repit: 24, aide: .20, planches: 14, course: .95 },
+  costaud: { bots: 15, erreur: 1.4, degats: .42, reaction: .6, pause: .9, surJoueur: 2, repit: 22, aide: .12, planches: 12, course: 1.03 } };
 const ARMES = {
   bulles: { nom: 'Lance-bulles', couleur: '#4fd8ff', cadence: .17, degats: 8, vitesse: 46, portee: 42, taille: .2, ecart: .012, pref: 14 },
   spores: { nom: 'Souffle-spores', couleur: '#c6f04a', cadence: .85, degats: 8, vitesse: 40, portee: 17, taille: .16, ecart: .075, plombs: 7, pref: 7 },
@@ -164,7 +164,7 @@ function nouvellePartie() {
     const p = creePerso(i ? noms[i - 1] : 'Toi', i ? skins[i - 1] : garde.skin, !i), a = debut + i / n * 6.283, r = i ? hasard(30, 88) : 82;
     p.x = sin(a) * r; p.z = cos(a) * r; p.y = i ? hasard(30, 55) : 48; p.a = a + PI; if (!i) { p.planches = S.niveau.planches; p.pitch = -.35; }
     if (Monde.boite) { const r2 = i ? hasard(30, 66) : 58; p.x = sin(a) * r2; p.z = cos(a) * r2; if (abs(p.x) < 5) p.x = 6; if (abs(p.z) < 5) p.z = 6; p.y = i ? hasard(22, 36) : 34; }
-    if (S.course) { const rang = i ? i - (i <= (n >> 1) ? 1 : 0) : n >> 1; p.x = -7 + (rang % 6) * 2.8; p.z = -4 - (rang / 6 | 0) * 3; p.y = 0; p.a = 0; p.plane = false; p.pitch = -.12; p.vit = i ? S.niveau.course * hasard(.93, 1.06) : 1; p.planches = 0; p.attente = p.geste = p.protege = 0; p.pousseur = null; p.etape = 0; p.yEtape = 0; }
+    if (S.course) { const rang = i ? i - (i <= (n >> 1) ? 1 : 0) : n >> 1; p.x = -7 + (rang % 6) * 2.8; p.z = -4 - (rang / 6 | 0) * 3; p.y = 0; p.a = 0; p.plane = false; p.pitch = -.12; p.vit = i ? S.niveau.course * hasard(.93, 1.06) : 1; p.planches = 0; p.pousseur = null; p.etape = 0; p.yEtape = 0; }
     if (i) { p.car = CARACTERES[MELANGE[garde.niveau][i - 1]] || CARACTERES.debutant; if (!S.course) { p.planches = p.car.planches; if (p.car.arme && Math.random() < .6) { p.armes.push(p.car.arme[Math.random() * p.car.arme.length | 0]); } } } else { p.car = CARACTERES.stratege; if (garde.arme) { p.armes.push(garde.arme); p.choix = garde.arme; } }
     S.persos.push(p);
   }
@@ -175,7 +175,7 @@ function nouvellePartie() {
   for (const rang of [0, 1]) { const l = Monde.blocs.filter(b => b.porte === rang), k = [0, 1, 2, 3].sort(() => Math.random() - .5); l.forEach((b, i) => { b.faux = k[i] < 2; }); }
   S.zone = { x: 0, z: 0, r: 112, phase: 0, attente: true, t: ZONES[0][0] }; prochaineZone();
   entree.joy = null; entree.tir = entree.saut = false; aides = 0;
-  $('journal').textContent = ''; $('annonce').classList.remove('la'); $('message').classList.remove('la'); $('menu').hidden = $('fin').hidden = $('pause').hidden = true; $('hud').hidden = false; mur.visible = !S.course; $('hud').classList.toggle('course', S.course); $('b-construit').setAttribute('aria-label', S.course ? 'Pousser' : 'Construire'); $('b-construit').classList.remove('non'); S.tIcone = null; vitrine(false);
+  $('journal').textContent = ''; $('annonce').classList.remove('la'); $('message').classList.remove('la'); $('menu').hidden = $('fin').hidden = $('pause').hidden = true; $('hud').hidden = false; mur.visible = !S.course; $('hud').classList.toggle('course', S.course); $('b-construit').hidden = S.course; S.tIcone = null; vitrine(false);
   armesHud(); garde.parties++; sauve();
 }
 function prochaineZone() {
@@ -200,7 +200,7 @@ function bouge(p, dt) {
   let v = p.humain && !p.auto ? VITESSE : S.course ? VITESSE_COURSE * (p.envol ? max(1, p.vit) : p.vit) : VITESSE_BOT; if (p.plane) v = 12;
   if (p.sonne > 0) { p.sonne -= dt; v *= .15; } if (p.gele > 0) { p.gele -= dt; v *= .45; if (Math.random() < dt * 9) eclat(p.x, p.y + 1, p.z, '#dff6ff', 1, 2, .12, .5); } const frein = Math.exp(-dt * 2.6); p.kx *= frein; p.kz *= frein;
   if (p.support && p.support.tapis) p.z += p.support.tapis * dt; if (p.support && p.support.ampl) p.x += p.support.dx;
-  p.x += (p.mx * v + p.kx) * dt; p.z += (p.mz * v + p.kz) * dt; pousseHorsMurs(p, .42);
+  p.rx = p.mx * v + p.kx; p.rz = p.mz * v + p.kz; p.x += p.rx * dt; p.z += p.rz * dt; pousseHorsMurs(p, .42);
   const avant = p.sol; p.vy -= GRAVITE * dt;
   if (p.plane) p.vy = max(p.vy, p.y - hauteur(p.x, p.z) > 14 ? -8.5 : -5.5);
   if (p.vy > 0) for (const b of blocsPres(p.x, p.z)) if (!b.mort && p.y < b.y0 && p.y + 1.85 + p.vy * dt > b.y0 && dansBloc(b, p.x, p.z, .1)) p.vy = 0;
@@ -218,14 +218,27 @@ function saute(p) { if (p.sol) { p.vy = SAUT; p.sol = false; p.support = null; i
 
 /* ---------- course : obstacles, drapeaux, arrivée ---------- */
 function choc(p, dx, dz, force, haut) { if (p.sonne > 0) return; const d = hypot(dx, dz) || 1; p.kx = dx / d * force; p.kz = dz / d * force; p.vy = haut; p.sol = false; p.support = null; p.sonne = .55; eclat(p.x, p.y + 1, p.z, ['#ffe46b', '#ffffff'], 9, 5, .14); Sons.joue('boing', p.humain ? 1 : attenue(p) * .6); }
-// pousser : un coup d'épaule vers l'avant ; celui qui vient d'être poussé est tranquille un instant
-const ATTENTE_POUSSE = 1.2, PORTEE_POUSSE = 2.7;
-const aPousser = p => S.persos.filter(v => { if (v === p || !v.vivant || v.sonne > 0 || v.protege > S.temps || S.arrives.includes(v)) return false; const dx = v.x - p.x, dz = v.z - p.z, d = hypot(dx, dz); return d < PORTEE_POUSSE && abs(v.y - p.y) < 1.8 && (dx * sin(p.a) + dz * cos(p.a)) > d * .4; });
-function pousse(p) {
-  if (!S.course || S.etat !== 'jeu' || S.depart > 0 || p.attente > 0 || p.sonne > 0 || S.arrives.includes(p)) return;
-  p.attente = ATTENTE_POUSSE; p.geste = .28; p.kx += sin(p.a) * 3; p.kz += cos(p.a) * 3; const L = aPousser(p); if (p.humain && !L.length) Sons.joue('saut');
-  for (const v of L) { const dx = v.x - p.x, dz = v.z - p.z, d = hypot(dx, dz) || 1; choc(v, dx / d + sin(p.a), dz / d + cos(p.a), 10, 4.5); v.protege = S.temps + 2.2; v.pousseur = p; v.tPousse = S.temps; if (v.humain) message(`${p.nom} t'a poussé !`, 1.6); }
+/* ---------- bousculade : deux corps qui se touchent se repoussent ---------- */
+const CORPS = .95; // distance entre deux personnages au contact
+const surPlanche = p => (p.support && p.support.ampl) || (S.course && Monde.parcours[p.ia.k] && Monde.parcours[p.ia.k].mob); // sur une planche volante, ou en train de l'attendre
+function bousculade() {
+  const L = S.persos, doux = { facile: .7, normal: .85, costaud: 1 }[garde.niveau];
+  for (let i = 0; i < L.length; i++) for (let k = i + 1; k < L.length; k++) {
+    const a = L[i], b = L[k]; if (!a.vivant || !b.vivant || a.plane || b.plane || abs(a.y - b.y) > 1.6) continue;
+    let nx = b.x - a.x, nz = b.z - a.z, d = hypot(nx, nz); if (d >= CORPS || (!a.humain && !b.humain && S.course && (surPlanche(a) || surPlanche(b)))) continue; // entre adversaires, pas de bousculade sur les planches volantes
+    if (d < .02) { const u = Math.random() * 2 * PI; nx = sin(u); nz = cos(u); d = 1; } nx /= d; nz /= d;
+    const e = (CORPS - min(d, CORPS)) * .3, va = a.rx * nx + a.rz * nz, vb = b.rx * nx + b.rz * nz, elan = va - vb;
+    a.x -= nx * e; a.z -= nz * e; b.x += nx * e; b.z += nz * e; pousseHorsMurs(a, .42); pousseHorsMurs(b, .42);
+    if (elan < .5) continue;
+    // entre adversaires, le choc est amorti : sinon ils se feraient tous tomber dans les passages étroits
+    const f = min(9, 1.8 + elan * .62) * (a.humain || b.humain ? (surPlanche(a) || surPlanche(b) ? .5 : 1) : S.course ? .4 : .7), fa = f * (a.humain ? doux : 1), fb = f * (b.humain ? doux : 1);
+    a.kx -= nx * fa; a.kz -= nz * fa; b.kx += nx * fb; b.kz += nz * fb; a.rx -= nx * fa; a.rz -= nz * fa; b.rx += nx * fb; b.rz += nz * fb;
+    secoue(a, -nx, -nz, f); secoue(b, nx, nz, f);
+    if (f > 3) { const [p, v] = va > -vb ? [a, b] : [b, a]; v.pousseur = p; v.tPousse = S.temps; }
+    if (f > 2.5 && !(max(a.tBruit || 0, b.tBruit || 0) > S.temps)) { a.tBruit = b.tBruit = S.temps + .35; eclat((a.x + b.x) / 2, a.y + 1.1, (a.z + b.z) / 2, '#ffffff', 4, 3, .1, .35); Sons.joue('choc', a.humain || b.humain ? 1 : attenue(a) * .5); }
+  }
 }
+const secoue = (p, x, z, f) => { const A = p.A, s = sin(p.a), c = cos(p.a); if (!A) return; A.vx += (x * s + z * c) * f * .55; A.vz -= (x * c - z * s) * f * .55; }; // le corps bascule sous le choc
 function majObstacles(dt, t) {
   for (const b of Monde.mobiles) { const x = (b.x0 || 0) + sin(t * b.w + b.phi) * b.ampl; b.dx = x - b.x; b.x = x; b.m.position.x = x; }
   for (const b of Monde.dalles) { // dalles : elles tremblent, tombent, puis reviennent
@@ -290,7 +303,6 @@ function penseCourse(b, dt) {
   }
   I.t2 = (I.t2 || 0) - dt; if (I.t2 <= 0) { I.t2 = 1; const m = hypot(b.x - I.ox, b.z - I.oz); I.ox = b.x; I.oz = b.z; I.coince = m < .5 ? I.coince + 1 : 0; if (I.coince > 2 && b.sol) { saute(b); I.x = undefined; I.coince = 0; } }
   b.mx += (dx * v - b.mx) * min(1, dt * 10); b.mz += (dz * v - b.mz) * min(1, dt * 10); if (dx || dz) b.a += ecart(Math.atan2(dx, dz), b.a) * min(1, dt * 9);
-  if (!(b.attente > 0) && Math.random() < dt * S.niveau.pousse * (w.mob ? .15 : 1)) { const c = aPousser(b); if (c.length && (!c.some(v => v.humain) || (S.temps > 12 && Math.random() < .5))) pousse(b); }
   // de temps en temps, une rafale sur quelqu'un juste devant
   I.tir = (I.tir === undefined ? hasard(6, 14) : I.tir) - dt; if (I.tir < 0) { const c = S.persos.find(p => p !== b && p.z > b.z + 2 && p.z < b.z + 14 && abs(p.x - b.x) < 5 && (!p.humain || S.temps > S.niveau.repit)); if (c && I.tir > -1) { const ex = c.x - b.x + hasard(-1, 1), ey = c.y - b.y, ez = c.z - b.z, n = hypot(ex, ey, ez); tire(b, ex / n, ey / n, ez / n); } else I.tir = hasard(8, 16); }
 }
@@ -486,25 +498,38 @@ function joue(p, dt) {
     }
     const l = hypot(dx, dy, dz) || 1; tire(p, dx / l, dy / l, dz / l);
   }
-  if (S.course) { fantome.visible = false; $('b-construit').classList.toggle('non', p.attente > 0); return; }
+  if (S.course) { fantome.visible = false; return; }
   const r = p.plane ? null : plan(p, p.a); fantome.visible = !!r && p.planches > 0 && entree.apercu > 0; entree.apercu -= dt;
   if (r) { fantome.geometry = r.type === 'rampe' ? geoRampe : geoPlat; fantome.position.set(r.x, r.y + .02, r.z); fantome.rotation.y = r.a; }
   if (S.tIcone !== (r ? r.type : '')) { S.tIcone = r ? r.type : ''; $('b-construit').dataset.type = r ? r.type : 'rampe'; $('b-construit').classList.toggle('non', !r); }
 }
 let aides = 0; const AIDES = {
   ile: [[.8, 'Pouce gauche : avancer. Glisse à droite : regarder.'], [9, 'Fouille les maisons champignons !'], [18, 'Bouton marron : tu construis pour monter.'], [27, 'Saute sur les champignons jaunes : boing !']],
-  course: [[.3, 'Cours jusqu\'à l\'arche dorée. Premier arrivé, gagné !'], [7, 'Bouton marron : pousse les autres !'], [16, 'Si tu tombes, tu repars du dernier drapeau.']],
+  course: [[.3, 'Cours jusqu\'à l\'arche dorée. Premier arrivé, gagné !'], [7, 'Fonce dans les autres pour les bousculer !'], [16, 'Si tu tombes, tu repars du dernier drapeau.']],
   maison: [[.8, 'Tu es minuscule ! Plane vers une boîte ou un meuble.'], [9, 'Fouille les boîtes : elles cachent des coffres.'], [18, 'Les piles de livres et les planches servent à grimper.']] };
 
 /* ---------- boucle ---------- */
+// souplesse : le corps penche vers là où il accélère, le bassin suit la direction de course, la tête regarde dans le virage
+function assouplit(p, dt) {
+  const A = p.A || (p.A = { a0: p.a, lx: 0, lz: 0, tour: 0, tx: 0, tz: 0, vx: 0, vz: 0, hanche: 0, tete: 0, va: 0, sens: 1, choc: 0, vy: 0, sol: true, t: Math.random() * 9, lisse: 1 }), h = min(dt, .04), s = sin(p.a), c = cos(p.a);
+  const libre = !(p.sonne > 0), mx = libre ? p.mx : 0, mz = libre ? p.mz : 0, va = min(1, hypot(mx, mz)); A.t += dt; A.lisse = min(1, dt * 20);
+  A.tour += (max(-7, min(7, ecart(p.a, A.a0) / max(dt, .001))) - A.tour) * min(1, dt * 10); A.a0 = p.a; A.lx += (mx - A.lx) * min(1, dt * 6); A.lz += (mz - A.lz) * min(1, dt * 6);
+  const ax = mx - A.lx, az = mz - A.lz, avance = ax * s + az * c, cote = ax * c - az * s, borne = (x, m) => max(-m, min(m, x));
+  A.vx += ((va * .09 + borne(avance * .3, .3) - A.tx) * 170 - A.vx * 15) * h; A.tx += A.vx * h;
+  A.vz += ((-borne(cote * .34 + A.tour * .05 * va, .36) - A.tz) * 170 - A.vz * 15) * h; A.tz += A.vz * h;
+  let vers = 0; if (va > .15) { vers = Math.atan2(mx * c - mz * s, mx * s + mz * c); const seuil = A.sens > 0 ? 2 : 1.7; A.sens = abs(vers) > seuil ? -1 : 1; if (A.sens < 0) vers -= Math.sign(vers) * PI; }
+  A.hanche += (borne(vers * .85 - A.tour * .07, 1.25) - A.hanche) * min(1, dt * 11); A.tete += (borne(A.tour * .13 + (A.sens > 0 ? vers * .3 : 0), .7) - A.tete) * min(1, dt * 9);
+  A.va += (max(va, p.sol ? min(.45, abs(A.tour) * .12) : 0) - A.va) * min(1, dt * 14); // petits pas quand on tourne sur place
+  if (p.sol && !A.sol) A.choc = min(1, max(0, -A.vy - 3) / 13); A.sol = p.sol; if (!p.sol) A.vy = p.vy; A.choc = max(0, A.choc - dt * 4.5); p.pas += dt * A.va * 10.5 * A.sens; return A;
+}
 function anime(p, dt) {
-  const va = p.sonne > 0 ? 0 : min(1, hypot(p.mx, p.mz)); p.g.position.set(p.x, p.y, p.z); p.g.rotation.y = p.a; p.recharge -= dt; p.pas += dt * va * 10.5;
+  p.g.position.set(p.x, p.y, p.z); p.g.rotation.y = p.a; p.recharge -= dt;
   if (!p.vivant) { // on s'envole dans une bulle
     p.fin -= dt; const k = 2.2 - p.fin; p.y += dt * 4; p.modele.rotation.y += dt * 3; p.bulle.position.set(p.x, p.y + .95, p.z); if (p.fin <= 0 && p.g.visible) { p.g.visible = p.bulle.visible = false; eclat(p.x, p.y + 1, p.z, '#bff6ff', 12, 4); } p.modele.scale.setScalar(max(.5, 1 - k * .2)); return;
   }
-  p.para.visible = p.plane; p.flash = max(0, (p.flash || 0) - dt); p.recul = max(0, (p.recul || 0) - dt); p.attente = max(0, (p.attente || 0) - dt); p.geste = max(0, (p.geste || 0) - dt); const e = 1 + p.flash * .9; p.modele.scale.set(e, 1 / e, e);
-  p.modele.rotation.x = p.sonne > 0 ? -p.sonne * 1.6 : 0; const c = p.ia.cible, vise = p.humain ? p.pitch : c ? Math.atan2(c.y - p.y, hypot(c.x - p.x, c.z - p.z)) : 0;
-  poseModele(p.M, p.choix, p.plane); marcheModele(p.M, p.pas, va, p.sol, vise, p.recul - p.geste * 1.8); if (p.geste) p.M.torse.rotation.x += p.geste * 1.6;
+  p.para.visible = p.plane; p.flash = max(0, (p.flash || 0) - dt); p.recul = max(0, (p.recul || 0) - dt); const A = assouplit(p, dt), e = 1 + p.flash * .9, etire = p.sol ? -A.choc * .16 : max(-.04, min(.09, p.vy * .008)); p.modele.scale.set(e * (1 - etire * .5), (1 + etire) / e, e * (1 - etire * .5));
+  p.modele.rotation.x = A.tx - (p.sonne > 0 ? p.sonne * 1.6 : 0); p.modele.rotation.z = A.tz; const c = p.ia.cible, vise = p.humain ? p.pitch : c ? Math.atan2(c.y - p.y, hypot(c.x - p.x, c.z - p.z)) : 0;
+  poseModele(p.M, p.choix, p.plane); marcheModele(p.M, p.pas, A.va, p.sol, vise, p.recul, A);
   const m = S.moi, loin = m && hypot(p.x - m.x, p.z - m.z) > 45; if (p.loin !== loin) { p.loin = loin; p.modele.traverse(o => { if (o.isMesh) o.castShadow = !loin; }); }
 }
 function avance(dt) {
@@ -516,7 +541,7 @@ function avance(dt) {
       bouge(p, dt); if (horsZone(p) && !S.finie) { p.brume = (p.brume || 0) + dt; if (p.brume > .5) { p.brume -= .5; blesse(p, ZONES[min(S.zone.phase, 4)][3] * .5, null); } }
     } anime(p, dt);
   }
-  if (S.course) majCourse(dt); majTirs(dt); majCoffres(dt); for (const c of Monde.constructions.slice()) { if (c.chute !== undefined && (c.chute -= dt) <= 0) { detruit(c); continue; } c.t += dt; const e = min(1, .6 + c.t * 3); c.g.scale.set(e, 1, e); }
+  bousculade(); if (S.course) majCourse(dt); majTirs(dt); majCoffres(dt); for (const c of Monde.constructions.slice()) { if (c.chute !== undefined && (c.chute -= dt) <= 0) { detruit(c); continue; } c.t += dt; const e = min(1, .6 + c.t * 3); c.g.scale.set(e, 1, e); }
   Monde.rebonds.forEach((b, i) => { b.anim = max(0, b.anim - dt * 1.8); const k = sin(b.anim * 18) * b.anim * .35; Monde.maillesRebond[i].scale.set(b.e * (1 + k), 1 - k, b.e * (1 + k)); });
   if (aides < AIDES[Monde.id].length && S.temps > AIDES[Monde.id][aides][0]) { if (garde.parties < 12 && S.moi.vivant) message(AIDES[Monde.id][aides][1], 5); aides++; }
   if (S.finie) { if (S.place === 1 && Math.random() < dt * 9) eclat(S.moi.x + hasard(-5, 5), S.moi.y + 5, S.moi.z + hasard(-5, 5), ['#f0563f', '#ffd23c', '#17a7a0', '#d9418c'], 14, 5, .16, 1.4); S.finie -= dt; if (S.finie <= 0) { S.finie = -1; ecranFin(); } }
@@ -526,7 +551,7 @@ function placeCamera(dt, t) {
   const p = S.moi;
   if (S.etat === 'menu' || !p) {
     const V = Monde.vitrine, a = V.a + .28 + sin(t * .25) * .12, haut = camera.aspect < 1; const d = haut ? 6 : 5.4; camera.position.set(V.x + sin(a) * d, V.y + 1.5, V.z + cos(a) * d); const cote = innerHeight <= 520 && !haut ? 2.4 : 0; camera.lookAt(V.x + cos(a) * cote, V.y + (camera.aspect < .65 ? -.1 : haut ? .7 : cote ? .75 : .22), V.z - sin(a) * cote); centreOmbre(V.x, V.y, V.z);
-    if (Monde.type === 'course') majObstacles(.016, t); if (S.montre) { S.montre.g.rotation.y = V.a; marcheModele(S.montre, t * 2, 0, true, 0, 0); S.montre.torse.scale.y = 1 + sin(t * 2) * .006; } return;
+    if (Monde.type === 'course') majObstacles(.016, t); if (S.montre) { S.montre.g.rotation.y = V.a; marcheModele(S.montre, t * 2, 0, true, 0, 0, { ...REPOS, t, tete: sin(t * .6) * .3 }); S.montre.torse.scale.y = 1 + sin(t * 2) * .006; } return;
   }
   const dans = maisonIci(p.x, p.z, MUR + .4), maison = dans && p.y < dans.y + HAUT_MUR ? dans : null;
   if (maison !== cacheeAvant) { for (const m of [cacheeAvant, maison]) if (m) { const c = m === maison; m.toit.visible = !c; m.matMur.opacity = c ? .3 : 1; m.matMur.depthWrite = !c; } cacheeAvant = maison; }
@@ -654,7 +679,7 @@ function bouton(id, bas, haut) {
 // en gardant le doigt sur « tirer », on peut aussi viser en glissant
 bouton('b-tir', e => { entree.tir = true; if (!entree.regard) entree.regard = { id: e.pointerId, x: e.clientX, y: e.clientY }; }, () => { entree.tir = false; });
 bouton('b-saut', () => { entree.saut = true; }, () => { entree.saut = false; });
-const pose = () => { const p = S.moi; if (S.course) { if (p && p.vivant) pousse(p); return; } entree.apercu = 2.5; if (p && p.vivant && !p.plane) construit(p, p.a); };
+const pose = () => { const p = S.moi; if (S.course) return; entree.apercu = 2.5; if (p && p.vivant && !p.plane) construit(p, p.a); };
 bouton('b-construit', pose);
 addEventListener('keydown', e => { if (S.etat !== 'jeu') return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(e.code)) e.preventDefault(); if (e.repeat) return; entree.touches[e.code] = true; if (e.code === 'KeyE') pose(); if (e.code === 'KeyP' || e.code === 'Escape') pause(true); const n = +e.key; if (n >= 1 && S.moi.armes[n - 1]) { S.moi.choix = S.moi.armes[n - 1]; armesHud(); } });
 addEventListener('keyup', e => { entree.touches[e.code] = false; });
@@ -689,5 +714,5 @@ function dessine(dt, t) {
 }
 entree.apercu = 0; photographie(ORDRE_ARMES.map(a => { const g = new T.Group(), m = new T.Mesh(geoArmes[a], matDouble), b = new T.Box3().setFromBufferAttribute(geoArmes[a].attributes.position), c = b.getCenter(new T.Vector3()), l = b.getSize(new T.Vector3()); m.position.copy(c).negate(); g.add(m); g.rotation.set(.18, PI / 2 + .35, 0, 'XYZ'); return [a, g, max(l.y, l.z) * 2.15 + .25, 0]; }));
 changeCarte(garde.carte); vitrine(true); affNiveau(); $('jouer').disabled = false; $('jouer').textContent = 'Jouer'; requestAnimationFrame(image);
-window.__jeu = { tire, pousse, S, Monde, garde, entree, avance, dessine, nouvellePartie, construit, plan, camera, soleil, rendu, scene, vitrine, changeCarte, choisitCarte, SKINS, ARMES, codeSauvegarde, restaure, boutique, tireCoffres };
+window.__jeu = { tire, S, Monde, garde, entree, avance, dessine, nouvellePartie, construit, plan, camera, soleil, rendu, scene, vitrine, changeCarte, choisitCarte, SKINS, ARMES, codeSauvegarde, restaure, boutique, tireCoffres };
 }
