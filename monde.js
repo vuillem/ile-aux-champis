@@ -89,6 +89,7 @@ function dessusConstruction(c, x, z) { // hauteur de la surface, ou null en deho
 
 /* ---------- blocs : boîtes droites ou cylindres (r), sur lesquels on peut monter ---------- */
 const CASE = 8, cle = (x, z) => Math.floor(x / CASE) * 4096 + Math.floor(z / CASE), RIEN = [];
+const haut = (b, x, z) => b.pente ? b.y1 + b.pente * Math.min(1, Math.max(0, (z - b.z) / (2 * b.hz) + .5)) : b.y1; // dessus d'un bloc, en pente ou non
 const dansBloc = (b, x, z, m) => b.r ? (x - b.x) ** 2 + (z - b.z) ** 2 < (b.r + m) ** 2 : Math.abs(x - b.x) < b.hx + m && Math.abs(z - b.z) < b.hz + m;
 function rangeBlocs() { // chaque bloc est inscrit dans les cases qu'il touche ; les blocs mobiles, sur toute leur course
   Monde.grille.clear();
@@ -110,7 +111,7 @@ function appui(x, y, z) { // le sol sous des pieds situés à la hauteur y
     const t = m.y + HAUT_MUR + 4 * Math.sqrt(1 - (d / 7.6) ** 2);
     if (t > best && y >= t - .8) { best = t; obj = m; }
   }
-  for (const b of blocsPres(x, z)) if (!b.mort && b.y1 > best && y >= b.y1 - .8 && dansBloc(b, x, z, .12)) { best = b.y1; obj = b; }
+  for (const b of blocsPres(x, z)) if (!b.mort && dansBloc(b, x, z, .12)) { const t = haut(b, x, z); if (t > best && y >= t - .8) { best = t; obj = b; } }
   for (const c of Monde.constructions) {
     const t = dessusConstruction(c, x, z);
     if (t !== null && t > best && y >= t - .8) { best = t; obj = c; }
@@ -120,7 +121,7 @@ function appui(x, y, z) { // le sol sous des pieds situés à la hauteur y
 function solide(x, y, z, saufMaison) { // un point est-il dans le décor ?
   if (y < hauteur(x, z)) return true;
   if (Monde.boite && (Math.abs(x) > Monde.boite || Math.abs(z) > Monde.boite || y > Monde.plafond)) return true;
-  for (const b of blocsPres(x, z)) if (!b.mort && y > b.y0 && y < b.y1 && dansBloc(b, x, z, 0)) return true;
+  for (const b of blocsPres(x, z)) if (!b.mort && y > b.y0 && y < haut(b, x, z) && dansBloc(b, x, z, 0)) return true;
   for (const g of Monde.geants) {
     const d2 = (x - g.x) ** 2 + (z - g.z) ** 2; if (d2 > g.R * g.R) continue;
     const y0 = g.y + g.h;
@@ -150,7 +151,7 @@ function pousseHorsMurs(p, r) { // pieds et murs repoussent les personnages
     const k = (d < MUR ? MUR - r - .3 : MUR + r + .3) / (d || .01); p.x = m.x + dx * k; p.z = m.z + dz * k;
   }
   for (const b of blocsPres(p.x, p.z)) {
-    if (b.mort || p.y >= b.y1 - .75 || p.y + 1.7 <= b.y0 || !dansBloc(b, p.x, p.z, r)) continue;
+    if (b.mort || p.y >= haut(b, p.x, p.z) - .75 || p.y + 1.7 <= b.y0 || !dansBloc(b, p.x, p.z, r)) continue;
     if (b.faux) { b.touche = p; continue; } // fausse porte : elle éclate
     const dx = p.x - b.x, dz = p.z - b.z;
     if (b.r) { const d = Math.hypot(dx, dz) || .01, k = (b.r + r) / d; p.x = b.x + dx * k; p.z = b.z + dz * k; continue; }
@@ -215,7 +216,7 @@ const COULEURS = [ // chapeau, dessous, taches, pied
 let geoRebond;
 function creeRebonds(groupe) {
   geoRebond = geoRebond || fusion([pied(.55, .75, '#fff0d2', 1.3), ...chapeau(1.7, .65, .6, '#ffe14d', '#fff3c0', '#ff7a4d', 9, 22), P(new T.TorusGeometry(1.1, .09, 6, 22), '#ff7a4d', 0, 1.12, 0, 1, 1, 1, Math.PI / 2)]);
-  Monde.maillesRebond = Monde.rebonds.map(b => { const o = new T.Mesh(geoRebond, matCouleurs); o.position.set(b.x, b.y, b.z); o.castShadow = true; groupe.add(o); return o; });
+  Monde.maillesRebond = Monde.rebonds.map(b => { const o = new T.Mesh(geoRebond, matCouleurs); o.position.set(b.x, b.y, b.z); o.castShadow = true; groupe.add(o); b.e = b.R / 1.7; o.scale.set(b.e, 1, b.e); return o; });
 }
 function creeDecor(scene) {
   // relief
