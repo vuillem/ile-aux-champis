@@ -222,7 +222,7 @@ function choc(p, dx, dz, force, haut) { if (p.sonne > 0) return; const d = hypot
 const CORPS = .95; // distance entre deux personnages au contact
 const surPlanche = p => (p.support && p.support.ampl) || (S.course && Monde.parcours[p.ia.k] && Monde.parcours[p.ia.k].mob); // sur une planche volante, ou en train de l'attendre
 function bousculade() {
-  const L = S.persos, doux = { facile: .7, normal: .85, costaud: 1 }[garde.niveau];
+  const L = S.persos, doux = { facile: .6, normal: .8, costaud: 1 }[garde.niveau];
   for (let i = 0; i < L.length; i++) for (let k = i + 1; k < L.length; k++) {
     const a = L[i], b = L[k]; if (!a.vivant || !b.vivant || a.plane || b.plane || abs(a.y - b.y) > 1.6) continue;
     let nx = b.x - a.x, nz = b.z - a.z, d = hypot(nx, nz); if (d >= CORPS || (!a.humain && !b.humain && S.course && (surPlanche(a) || surPlanche(b)))) continue; // entre adversaires, pas de bousculade sur les planches volantes
@@ -231,10 +231,10 @@ function bousculade() {
     a.x -= nx * e; a.z -= nz * e; b.x += nx * e; b.z += nz * e; pousseHorsMurs(a, .42); pousseHorsMurs(b, .42);
     if (elan < .5) continue;
     // entre adversaires, le choc est amorti : sinon ils se feraient tous tomber dans les passages étroits
-    const f = min(9, 1.8 + elan * .62) * (a.humain || b.humain ? (surPlanche(a) || surPlanche(b) ? .5 : 1) : S.course ? .4 : .7), fa = f * (a.humain ? doux : 1), fb = f * (b.humain ? doux : 1);
+    const f = min(14, 3 + elan * .95) * (a.humain || b.humain ? (surPlanche(a) || surPlanche(b) ? .5 : 1) : S.course ? .27 : .5), fa = f * (a.humain ? doux : 1), fb = f * (b.humain ? doux : 1);
     a.kx -= nx * fa; a.kz -= nz * fa; b.kx += nx * fb; b.kz += nz * fb; a.rx -= nx * fa; a.rz -= nz * fa; b.rx += nx * fb; b.rz += nz * fb;
-    secoue(a, -nx, -nz, f); secoue(b, nx, nz, f);
-    if (f > 3) { const [p, v] = va > -vb ? [a, b] : [b, a]; v.pousseur = p; v.tPousse = S.temps; }
+    secoue(a, -nx, -nz, min(f, 11)); secoue(b, nx, nz, min(f, 11));
+    if (f > 3) { const [p, v] = va > -vb ? [a, b] : [b, a]; v.pousseur = p; v.tPousse = S.temps; if (f > 7 && v.sol) { v.vy = v.humain ? 2.5 : 4; v.sol = false; v.support = null; } } // un vrai choc décolle celui qui le reçoit
     if (f > 2.5 && !(max(a.tBruit || 0, b.tBruit || 0) > S.temps)) { a.tBruit = b.tBruit = S.temps + .35; eclat((a.x + b.x) / 2, a.y + 1.1, (a.z + b.z) / 2, '#ffffff', 4, 3, .1, .35); Sons.joue('choc', a.humain || b.humain ? 1 : attenue(a) * .5); }
   }
 }
