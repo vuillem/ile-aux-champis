@@ -395,6 +395,8 @@ function finit(place) {
   if (place === 1) { garde.victoires++; sauve(); Sons.joue('gagne'); annonce('Victoire !'); } else Sons.joue('perdu');
 }
 const SOUFFLE_SOI = { facile: .3, normal: .45, costaud: .6 }; // part des dégâts que reçoit celui qui a tiré
+const CASSE_PLANCHE = 2.4; // mètres entre l'explosion et la planche
+function loinDe(c, x, y, z) { const [u, v] = local(c, x, z), p = min(COTE / 2, max(-COTE / 2, u)), q = min(COTE / 2, max(-COTE / 2, v)); return hypot(u - p, v - q, y - (c.type === 'rampe' ? c.y + MONTEE * (q + COTE / 2) / COTE : c.y)); }
 function explose(t) { // le souffle ne traverse pas le décor, et une planche en arrête une bonne partie ; celui qui a tiré est touché aussi
   eclat(t.x, t.y, t.z, ['#ff8fc0', '#fff3d6', '#f0563f'], 22, 7, .28); Sons.joue('splash', attenue(t));
   for (const p of S.persos) if (p.vivant && !p.plane) {
@@ -403,7 +405,9 @@ function explose(t) { // le souffle ne traverse pas le décor, et une planche en
     const abri = plancheEntre(t.x, t.y, t.z, p.x, p.y + .9, p.z) ? .35 : 1, moi = p === t.par ? SOUFFLE_SOI[garde.niveau] : 1;
     blesse(p, t.w.degats * (1 - .55 * d / t.w.splash) * abri * moi, t.par); if (!p.vivant) continue; p.vy = max(p.vy, p === t.par ? 7 : 5); p.sol = false; p.support = null;
   }
-  for (const c of Monde.constructions.slice()) if ((c.par !== t.par || c === t.touche) && hypot(c.x - t.x, c.y - t.y, c.z - t.z) < 4.5) abime(c, 45);
+  for (const c of Monde.constructions.slice()) { // une planche proche casse d'un coup, même occupée ; plus loin, elle est seulement abîmée
+    if (c.par === t.par && c !== t.touche) continue; const d = loinDe(c, t.x, t.y, t.z); if (d < CASSE_PLANCHE) abime(c, PV_PLANCHE); else if (d < t.w.splash) abime(c, 28);
+  }
 }
 function abime(c, d) { c.pv -= d; c.mat.color.setScalar(.45 + .55 * max(0, c.pv / PV_PLANCHE)); if (c.pv <= 0) detruit(c); }
 function heurteDecor(t) { // obstacles mobiles de la course : boules, marteaux, barres
