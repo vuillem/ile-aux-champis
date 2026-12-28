@@ -29,10 +29,10 @@ function textureSol(n, dessin, rx, ry) { const c = document.createElement('canva
 
 /* ================= la course ================= */
 // Le parcours est tiré au sort à chaque partie : 11 épreuves piochées parmi 17, en montées et descentes.
-function renouvelleCourse(scene) {
+function renouvelleCourse(scene, semis = (Math.random() * 1e9) | 0) {
   if (Monde.id === 'course') Monde.id = null; const c = cartesPretes.course;
   if (c) { scene.remove(c.groupe); c.groupe.traverse(o => { if (o.geometry && o.geometry !== geoRebond) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); delete cartesPretes.course; }
-  chargeCarte('course', scene, (Math.random() * 1e9) | 0);
+  chargeCarte('course', scene, semis); return semis;
 }
 function batitCourse(g) {
   Monde.plat = -60; Monde.brouillard = ['#ffd9c2', 60, 230]; Monde.dalles = [];
