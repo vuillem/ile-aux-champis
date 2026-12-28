@@ -10,16 +10,16 @@ const NIVEAUX = {
 const ARMES = {
   bulles: { nom: 'Lance-bulles', couleur: '#4fd8ff', cadence: .17, degats: 8, vitesse: 46, portee: 42, taille: .2, ecart: .012, pref: 14 },
   spores: { nom: 'Souffle-spores', couleur: '#c6f04a', allure: 0.96, cadence: .85, degats: 8, vitesse: 40, portee: 17, taille: .16, ecart: .075, plombs: 7, pref: 7 },
-  tartes: { nom: 'Lance-tartes', couleur: '#ff8fc0', allure: 0.9, cadence: 1.15, degats: 38, vitesse: 27, portee: 45, taille: .42, ecart: .005, splash: 4.2, chute: 9, pref: 16 },
+  tartes: { nom: 'Lance-tartes', couleur: '#ff8fc0', allure: 0.82, cadence: 1.15, degats: 38, vitesse: 27, portee: 45, taille: .42, ecart: .005, splash: 4.2, chute: 9, pref: 16 },
   arc: { nom: 'Arc arc-en-ciel', couleur: '#ffd23c', cadence: .95, degats: 34, vitesse: 85, portee: 75, taille: .2, ecart: 0, pref: 26 },
   confettis: { nom: 'Mitraille-confettis', couleur: '#ff6fae', cadence: .085, degats: 5, vitesse: 44, portee: 32, taille: .13, ecart: .045, pref: 11 },
   ventouses: { nom: 'Pistolet à ventouses', couleur: '#ff7a2f', allure: 1.06, cadence: .5, degats: 21, vitesse: 58, portee: 52, taille: .16, ecart: .006, pref: 19 },
   glace: { nom: 'Souffle-glace', couleur: '#bfeaff', allure: 0.96, cadence: .3, degats: 9, vitesse: 38, portee: 28, taille: .22, ecart: .02, gele: 1.6, pref: 12 }, // ralentit
-  ballons: { nom: 'Lance-ballons', couleur: '#54d06a', allure: 0.92, cadence: 1.15, degats: 36, vitesse: 23, portee: 90, taille: .34, ecart: .01, splash: 4.5, chute: 17, meche: 1.7, pref: 15 }, // rebondit puis éclate
+  ballons: { nom: 'Lance-ballons', couleur: '#54d06a', allure: 0.85, cadence: 1.15, degats: 36, vitesse: 23, portee: 90, taille: .34, ecart: .01, splash: 4.5, chute: 17, meche: 1.7, pref: 15 }, // rebondit puis éclate
   ressort: { nom: 'Gant à ressort', couleur: '#e0452f', allure: 1.05, cadence: .75, degats: 24, vitesse: 42, portee: 7.5, taille: .36, ecart: 0, pousse: 17, pref: 4 }, // repousse
   abeilles: { nom: 'Ruche à abeilles', couleur: '#ffd23c', allure: 0.95, cadence: 1, degats: 11, vitesse: 16, portee: 46, taille: .17, ecart: .2, plombs: 3, guide: 3, pref: 20 } }; // suit sa cible
 const ALLURE_COURSE = .3; // dans la course, l'effet est réduit : l'arme ne doit pas décider du gagnant
-const allure = p => { const a = ARMES[p.choix].allure || 1; return S.course ? 1 + (a - 1) * ALLURE_COURSE : a; }, poids = a => { const v = ARMES[a].allure || 1; return v > 1 ? 'légère' : v < 1 ? 'lourde' : ''; };
+const allure = p => { const a = ARMES[p.choix].allure || 1; return S.course ? max(.97, 1 + (a - 1) * ALLURE_COURSE) : a; }, poids = a => { const v = ARMES[a].allure || 1; return v > 1 ? 'légère' : v <= .87 ? 'très lourde' : v < 1 ? 'lourde' : ''; }, avecPoids = a => ARMES[a].nom + (poids(a) ? ` (${poids(a)})` : '');
 const PRIX_ARMES = { ventouses: 80, confettis: 120, spores: 120, glace: 150, ressort: 150, arc: 200, tartes: 200, ballons: 250, abeilles: 300 }, MAX_ARMES = 4;
 // Caractères des adversaires. tour : envie de bâtir ; etages : hauteur visée ; fuite : vie sous laquelle il se met à l'abri.
 const CARACTERES = {
@@ -32,6 +32,7 @@ const MELANGE = { facile: ['debutant', 'batisseur', 'debutant', 'fonceur', 'debu
 const ZONES = [ // attente, durée du rétrécissement, nouveau rayon, dégâts par seconde
   [45, 30, 68, 2], [28, 25, 40, 3], [22, 20, 20, 5], [15, 18, 8, 7], [12, 15, 0, 9]];
 const ENTRE_BOTS = .16, TREVE = 14; // dégâts entre adversaires, et secondes de calme au début pour tous
+const BOUSCULADE = 1.35, BULLE_DRAPEAU = 1.5; // force du contact entre personnages ; dans la course, secondes passées dans une bulle au drapeau après avoir été assommé (joueurs et adversaires)
 const GRAVITE = 25, SAUT = 10.5, REBOND = 21, VITESSE = 7.4, VITESSE_BOT = 5.9, VITESSE_COURSE = 7.2, PV_PLANCHE = 55, PV_POTEAU = 40, MAX_PLANCHES = 30;
 const NOMS = ['Pistache', 'Biscuit', 'Noisette', 'Tornade', 'Caramel', 'Bouton', 'Pépin', 'Flocon', 'Réglisse', 'Cannelle', 'Zébulon', 'Plume', 'Mistral', 'Praline', 'Cactus', 'Moustache'];
 /* =============================================================== */
@@ -138,7 +139,7 @@ function majButins(dt) {
         if (!p.humain) continue; if (!o.reste) dis(p, 'Reste ici pour échanger ton arme.', 1.2); o.reste += dt; if (o.reste < .9) continue;
         ancien = p.choix !== 'bulles' ? p.choix : p.armes[1]; p.armes.splice(p.armes.indexOf(ancien), 1);
       }
-      p.armes.push(o.arme); if (p.humain) { prend(p, o.arme); dis(p, ancien ? `${ARMES[o.arme].nom}, à la place de : ${ARMES[ancien].nom}` : `${ARMES[o.arme].nom} !`, 2); }
+      p.armes.push(o.arme); if (p.humain) { prend(p, o.arme); dis(p, ancien ? `${avecPoids(o.arme)}, à la place de : ${ARMES[ancien].nom}` : `${avecPoids(o.arme)} !`, 2.4); }
       montreButin(o, p); if (R.hote) R.tous('pris', o.id, num(p)); if (ancien) poseArme(ancien, o.x, o.y, o.z, null, p); pris = true; break;
     }
     if (pris) { scene.remove(o.g); S.butins.splice(i, 1); }
@@ -278,6 +279,7 @@ function atterrit(p, h) { // la hauteur se compte depuis le dernier appui : un s
 }
 function bouge(p, dt) {
   let v = p.humain && !p.auto ? VITESSE : S.course ? VITESSE_COURSE * (p.envol ? max(1, p.vit) : p.vit) : VITESSE_BOT; v *= allure(p); if (p.plane) v = 12;
+  if (p.bloque > 0) { p.bloque -= dt; v = p.kx = p.kz = 0; }
   if (p.sonne > 0) { p.sonne -= dt; v *= .15; } if (p.gele > 0) { p.gele -= dt; v *= .45; if (Math.random() < dt * 9) eclat(p.x, p.y + 1, p.z, '#dff6ff', 1, 2, .12, .5); } const frein = Math.exp(-dt * 2.6); p.kx *= frein; p.kz *= frein;
   if (p.support && p.support.tapis) p.z += p.support.tapis * dt; if (p.support && p.support.ampl) p.x += p.support.dx;
   p.rx = p.mx * v + p.kx; p.rz = p.mz * v + p.kz; p.x += p.rx * dt; p.z += p.rz * dt; pousseHorsMurs(p, .42);
@@ -296,10 +298,10 @@ function bouge(p, dt) {
   if (p.sol) { if (!parachute && !p.envol) atterrit(p, p.yAppui - p.y); p.yAppui = p.y; p.envol = false; p.effondre = null; } // ni après un rebond, ni en parachute
   if (!Monde.parcours && p.y < .15 && Monde.plat === undefined) p.y = .15;
 }
-function saute(p) { if (p.sol) { p.vy = SAUT; p.sol = false; p.support = null; if (p.moi) Sons.joue('saut'); } }
+function saute(p) { if (p.sol && !(p.bloque > 0)) { p.vy = SAUT; p.sol = false; p.support = null; if (p.moi) Sons.joue('saut'); } }
 
 /* ---------- course : obstacles, drapeaux, arrivée ---------- */
-function choc(p, dx, dz, force, haut) { if (p.distant) { if (R.hote) R.vers(p.lien, 'choc', dx, dz, force, haut); return; } if (p.sonne > 0) return; const d = hypot(dx, dz) || 1; p.kx = dx / d * force; p.kz = dz / d * force; p.vy = haut; p.sol = false; p.support = null; p.sonne = .55; eclat(p.x, p.y + 1, p.z, ['#ffe46b', '#ffffff'], 9, 5, .14); Sons.joue('boing', p.moi ? 1 : attenue(p) * .6); }
+function choc(p, dx, dz, force, haut) { if (p.distant) { if (R.hote) R.vers(p.lien, 'choc', dx, dz, force, haut); return; } if (p.sonne > 0 || p.bloque > 0) return; const d = hypot(dx, dz) || 1; p.kx = dx / d * force; p.kz = dz / d * force; p.vy = haut; p.sol = false; p.support = null; p.sonne = .55; eclat(p.x, p.y + 1, p.z, ['#ffe46b', '#ffffff'], 9, 5, .14); Sons.joue('boing', p.moi ? 1 : attenue(p) * .6); }
 /* ---------- bousculade : deux corps qui se touchent se repoussent ---------- */
 const CORPS = .95; // distance entre deux personnages au contact
 const surPlanche = p => (p.support && p.support.ampl) || (S.course && Monde.parcours[p.ia.k] && Monde.parcours[p.ia.k].mob); // sur une planche volante, ou en train de l'attendre
@@ -307,16 +309,16 @@ function bousculade() {
   const L = S.persos, doux = { facile: .6, normal: .8, costaud: 1 }[S.cle];
   for (let i = 0; i < L.length; i++) for (let k = i + 1; k < L.length; k++) {
     const a = L[i], b = L[k]; if (!a.vivant || !b.vivant || a.plane || b.plane || abs(a.y - b.y) > 1.6) continue;
-    let nx = b.x - a.x, nz = b.z - a.z, d = hypot(nx, nz); if (d >= CORPS || (!a.humain && !b.humain && S.course && (surPlanche(a) || surPlanche(b)))) continue; // entre adversaires, pas de bousculade sur les planches volantes
+    let nx = b.x - a.x, nz = b.z - a.z, d = hypot(nx, nz); if (d >= CORPS) continue;
     if (d < .02) { const u = Math.random() * 2 * PI; nx = sin(u); nz = cos(u); d = 1; } nx /= d; nz /= d;
     const e = (CORPS - min(d, CORPS)) * .3, va = a.rx * nx + a.rz * nz, vb = b.rx * nx + b.rz * nz, elan = va - vb;
     if (a.distant && b.distant) continue; // chaque appareil ne déplace que les siens
     if (!a.distant) { a.x -= nx * e; a.z -= nz * e; pousseHorsMurs(a, .42); } if (!b.distant) { b.x += nx * e; b.z += nz * e; pousseHorsMurs(b, .42); }
     if (elan < .5) continue;
     // entre adversaires, le choc est amorti : sinon ils se feraient tous tomber dans les passages étroits
-    const f = min(14, 3 + elan * .95) * (a.humain || b.humain ? (surPlanche(a) || surPlanche(b) ? .5 : 1) : S.course ? .27 : .5), fa = f * (a.humain ? doux : 1), fb = f * (b.humain ? doux : 1);
+    const f = BOUSCULADE * min(14, 3 + elan * .95) * (surPlanche(a) || surPlanche(b) ? .5 : 1) * (a.humain || b.humain ? 1 : .5), fa = f * (a.humain ? doux : 1), fb = f * (b.humain ? doux : 1);
     if (!a.distant) { a.kx -= nx * fa; a.kz -= nz * fa; } if (!b.distant) { b.kx += nx * fb; b.kz += nz * fb; } a.rx -= nx * fa; a.rz -= nz * fa; b.rx += nx * fb; b.rz += nz * fb;
-    secoue(a, -nx, -nz, min(f, 11)); secoue(b, nx, nz, min(f, 11));
+    secoue(a, -nx, -nz, min(f, 14)); secoue(b, nx, nz, min(f, 14));
     if (f > 3) { const [p, v] = va > -vb ? [a, b] : [b, a]; v.pousseur = p; v.tPousse = S.temps; if (f > 7 && v.sol && !v.distant) { v.vy = v.humain ? 2.5 : 4; v.sol = false; v.support = null; } } // un vrai choc décolle celui qui le reçoit
     if (f > 2.5 && !(max(a.tBruit || 0, b.tBruit || 0) > S.temps)) { a.tBruit = b.tBruit = S.temps + .35; eclat((a.x + b.x) / 2, a.y + 1.1, (a.z + b.z) / 2, '#ffffff', 4, 3, .1, .35); Sons.joue('choc', a.moi || b.moi ? 1 : attenue(a) * .5); }
   }
@@ -345,9 +347,9 @@ function majObstacles(dt, t) {
   }
   for (const b of Monde.blocs) if (b.touche && !b.mort) { if (R.actif && b.touche !== R) R.tous('porte', Monde.blocs.indexOf(b)); b.mort = true; b.m.visible = false; eclat(b.x, b.y0 + 2.5, b.z, ['#ff9b2f', '#ffc06b', '#fff3d6'], 24, 7, .3, .9); Sons.joue('casse', attenue(b)); b.touche = null; }
 }
-function renait(p) { // retour au dernier drapeau
-  if (p.distant) { p.pv = 100; if (R.hote) R.vers(p.lien, 'renait'); return; }
-  const e = Monde.etapes[p.etape]; eclat(p.x, max(p.y, e.bas - 6) + 1, p.z, '#bff6ff', 12, 5, .25); p.x = hasard(-3, 3); p.z = e.z + hasard(0, 1); p.y = e.y + 2.5; p.vy = 0; p.kx = p.kz = p.mx = p.mz = 0; p.pv = 100; p.sonne = 0; p.ia.k = Monde.parcours.findIndex(w => w.z > p.z); p.ia.x = undefined; if (p.moi) { message('Retour au dernier drapeau !', 1.8); Sons.joue('dodo'); }
+function renait(p, assomme = false) { // retour au dernier drapeau ; même règle pour les joueurs et les adversaires
+  if (p.distant) { p.pv = 100; if (R.hote) R.vers(p.lien, 'renait', assomme); return; }
+  const e = Monde.etapes[p.etape]; eclat(p.x, max(p.y, e.bas - 6) + 1, p.z, '#bff6ff', 12, 5, .25); p.x = hasard(-3, 3); p.z = e.z + hasard(0, 1); p.y = e.y + 2.5; p.vy = 0; p.kx = p.kz = p.mx = p.mz = 0; p.pv = 100; p.sonne = p.gele = 0; p.support = null; p.sol = false; p.bloque = assomme ? BULLE_DRAPEAU : 0; eclat(p.x, p.y + 1, p.z, '#bff6ff', 12, 4, .2); p.ia.k = Monde.parcours.findIndex(w => w.z > p.z); p.ia.x = undefined; if (p.moi) { message('Retour au dernier drapeau !', 1.8); Sons.joue('dodo'); }
 }
 const rangCourse = p => { const i = S.arrives.indexOf(p); return i >= 0 ? i + 1 : S.arrives.length + 1 + S.persos.filter(o => o !== p && !S.arrives.includes(o) && o.z > p.z).length; };
 function chutePoussee(p) { const q = p.pousseur; if (q && S.temps - p.tPousse < 5) { q.score++; proclame(q, `${p.nom} est tombé !`); } p.pousseur = null; }
@@ -425,13 +427,13 @@ function frappe(p, par, arme, vx, vz) { // un tir direct touche quelqu'un
 }
 const souleve = (p, v) => { if (p.distant) { R.vers(p.lien, 'souleve', v); return; } p.vy = max(p.vy, v); p.sol = false; p.support = null; };
 function blesse(v, d, par) {
-  if (!v.vivant || S.etat !== 'jeu' || invite()) return; const soi = par === v; if (soi) par = null; else if (par && !par.humain && v.humain) d *= S.niveau.degats; else if (par && !par.humain) d *= ENTRE_BOTS;
+  if (!v.vivant || S.etat !== 'jeu' || invite() || v.bloque > 0) return; const soi = par === v; if (soi) par = null; else if (par && !par.humain && v.humain) d *= S.niveau.degats; else if (par && !par.humain) d *= ENTRE_BOTS;
   const b = min(v.bouclier, d); v.bouclier -= b; v.pv -= d - b; v.flash = .15;
   if (par) { v.ia.agresseur = par; v.ia.tAgr = 3; }
   if (par && par.moi) { chiffre(v, Math.round(d), b > 0); Sons.joue('touche'); } else if (par && par.lien) R.vers(par.lien, 'num', num(v), Math.round(d), b > 0);
   aie(v, par);
   if (S.course && par && !(v.sonne > 0)) { const x2 = v.x - par.x, z2 = v.z - par.z, n = hypot(x2, z2) || 1; if (v.distant) R.vers(v.lien, 'elan', x2 / n * 1.6, z2 / n * 1.6); else { v.kx += x2 / n * 1.6; v.kz += z2 / n * 1.6; } }
-  if (v.pv <= 0) { if (S.course) { if (par) par.score++; proclame(par, `${v.nom} repart en arrière !`); renait(v); } else elimine(v, par, soi); }
+  if (v.pv <= 0) { if (S.course) { if (par) par.score++; proclame(par, `${v.nom} repart au drapeau !`); renait(v, true); } else elimine(v, par, soi); }
 }
 function elimine(v, par, soi = false, chute = false) {
   montreDodo(v, par, soi, chute); if (R.hote) R.tous('dodo', num(v), num(par), soi, chute);
@@ -441,7 +443,7 @@ function elimine(v, par, soi = false, chute = false) {
   if (v.humain) finit(reste + 1); else if (reste === 1 && S.moi.vivant) finit(1);
 }
 function montreDodo(v, par, soi, chute) {
-  if (!v.vivant) return; v.vivant = false; v.pv = 0; v.fin = 2.2; v.bulle = new T.Mesh(geoBulle, matBulle); scene.add(v.bulle); v.para.visible = false; v.M.arme.visible = false;
+  if (!v.vivant) return; v.vivant = false; v.pv = 0; v.fin = 2.2; if (v.bulle) scene.remove(v.bulle); v.bulle = new T.Mesh(geoBulle, matBulle); scene.add(v.bulle); v.para.visible = false; v.M.arme.visible = false;
   eclat(v.x, v.y + 1, v.z, [v.couleur, '#ffffff', '#ffe46b'], 20, 6, .22, .9); Sons.joue('dodo', v.moi ? 1 : attenue(v));
   journal(soi ? (v.moi ? 'Tu as été pris dans ton explosion' : `${v.nom} a été pris dans son explosion`) : par ? `${par.moi ? 'Tu as' : par.nom + ' a'} envoyé ${v.moi ? 'ton perso' : v.nom} au dodo` : chute ? (v.moi ? 'Tu es tombé de trop haut' : `${v.nom} est tombé de trop haut`) : `${v.moi ? 'Tu es resté' : v.nom + ' est resté'} dans la brume`, par && par.moi);
   if (par && par.moi) annonce(`${v.nom} fait dodo !`); if (v.moi) lacheTout();
@@ -527,7 +529,7 @@ function montreOuvre(c, p) { c.ouvert = true; c.t = 0; c.halo.visible = false; S
 function ouvre(c, p) {
   montreOuvre(c, p); if (R.hote) R.tous('ouvre', c.id, num(p)); p.coffres++; if (!c.sac) p.nbCoffres = (p.nbCoffres || 0) + 1;
   const dit = []; const manque = ORDRE_ARMES.filter(a => !p.armes.includes(a));
-  if (manque.length && !c.sac && (p.armes.length === 1 || Math.random() < .65)) { const a = manque[Math.random() * manque.length | 0]; if (p.armes.length >= MAX_ARMES) { const j = p.armes.findIndex((x, i) => i > 0 && x !== p.choix); p.armes.splice(j, 1); } p.armes.push(a); dit.push(ARMES[a].nom); if (p.humain) prend(p, a); else if (Math.random() < .5) p.choix = a; }
+  if (manque.length && !c.sac && (p.armes.length === 1 || Math.random() < .65)) { const a = manque[Math.random() * manque.length | 0]; if (p.armes.length >= MAX_ARMES) { const j = p.armes.findIndex((x, i) => i > 0 && x !== p.choix); p.armes.splice(j, 1); } p.armes.push(a); dit.push(avecPoids(a)); if (p.humain) prend(p, a); else if (Math.random() < .5) p.choix = a; }
   if (p.pv < 70 || c.sac) { p.pv = min(100, p.pv + 40); dit.push('+40 vie'); } else { p.bouclier = min(100, p.bouclier + 40); dit.push('+40 bouclier'); }
   if (!S.course) { p.planches = min(MAX_PLANCHES, p.planches + 5); dit.push('+5 planches'); } dis(p, dit.join('  ·  '));
 }
@@ -689,6 +691,7 @@ function anime(p, dt) {
   if (!p.vivant) { // on s'envole dans une bulle
     p.fin -= dt; const k = 2.2 - p.fin; p.y += dt * 4; p.modele.rotation.y += dt * 3; p.bulle.position.set(p.x, p.y + .95, p.z); if (p.fin <= 0 && p.g.visible) { p.g.visible = p.bulle.visible = false; eclat(p.x, p.y + 1, p.z, '#bff6ff', 12, 4); } p.modele.scale.setScalar(max(.5, 1 - k * .2)); return;
   }
+  if (p.bloque > 0 && !p.bulle) { p.bulle = new T.Mesh(geoBulle, matBulle); scene.add(p.bulle); } if (p.bulle) { p.bulle.visible = p.bloque > 0; p.bulle.position.set(p.x, p.y + .95, p.z); }
   p.para.visible = p.plane; p.flash = max(0, (p.flash || 0) - dt); p.recul = max(0, (p.recul || 0) - dt); const A = assouplit(p, dt), e = 1 + p.flash * .9, etire = p.sol ? -A.choc * .16 : max(-.04, min(.09, p.vy * .008)); p.modele.scale.set(e * (1 - etire * .5), (1 + etire) / e, e * (1 - etire * .5));
   p.modele.rotation.x = A.tx - (p.sonne > 0 ? p.sonne * 1.6 : 0); p.modele.rotation.z = A.tz; const c = p.ia.cible, vise = p.vise = p.humain || p.distant ? p.pitch : c ? Math.atan2(c.y - p.y, hypot(c.x - p.x, c.z - p.z)) : 0;
   poseModele(p.M, p.choix, p.plane); marcheModele(p.M, p.pas, A.va, p.sol, vise, p.recul, A);
@@ -739,8 +742,11 @@ function journal(t, moi) { const l = document.createElement('p'); l.textContent 
 const chiffres = Array.from({ length: 10 }, () => { const e = document.createElement('b'); e.className = 'chiffre'; $('hud').append(e); return { e, t: 0 }; }); let ic = 0;
 function chiffre(v, n, bouclier) { const c = chiffres[ic = (ic + 1) % 10]; Object.assign(c, { t: .8, x: v.x + hasard(-.4, .4), y: v.y + 2.1, z: v.z }); c.e.textContent = n; c.e.style.color = bouclier ? '#8fe9ff' : '#fff'; }
 const ecran = (x, y, z) => { v2.set(x, y, z).project(camera); return v2.z < 1 ? [(v2.x + 1) / 2 * innerWidth, (1 - v2.y) / 2 * innerHeight] : null; };
+function choisitArme(a) { // au doigt ou au clavier
+  S.moi.choix = a; armesHud(); const q = poids(a); message(ARMES[a].nom + (q ? ` : ${q}, tu cours ${q === 'légère' ? 'plus' : 'moins'} vite` : ''), q ? 2.4 : 1.4);
+}
 function armesHud() {
-  $('armes').replaceChildren(...S.moi.armes.map(a => { const b = document.createElement('button'); b.className = a === S.moi.choix ? 'pris' : ''; b.setAttribute('aria-label', ARMES[a].nom); const im = new Image(); im.src = vignettes[a]; im.alt = ''; b.append(im); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); S.moi.choix = a; armesHud(); const q = poids(a); message(ARMES[a].nom + (q === 'légère' ? ' : légère, tu cours plus vite' : q ? ' : lourde, tu cours moins vite' : ''), q ? 2 : 1.4); }); return b; }));
+  $('armes').replaceChildren(...S.moi.armes.map(a => { const b = document.createElement('button'); b.className = a === S.moi.choix ? 'pris' : ''; b.setAttribute('aria-label', ARMES[a].nom); const im = new Image(); im.src = vignettes[a]; im.alt = ''; b.append(im); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); choisitArme(a); }); return b; }));
 }
 let ech = 1; const carte = $('carte'), cx = carte.getContext('2d'), fond = document.createElement('canvas'); fond.width = fond.height = carte.width; const CW = carte.width, sx = x => CW / 2 - x * ech, sy = z => CW / 2 - z * ech;
 function dessineFond() {
@@ -831,7 +837,7 @@ function horloge(dt) {
 }
 const mesureRetard = (l, t) => { const r = max(0, S.temps - t); l.retard += (r - l.retard) * (r > l.retard ? .25 : .015); }; // monte vite, redescend lentement
 /* --- positions : 30 envois par seconde --- */
-const releve = p => [rond2(p.x), rond2(p.y), rond2(p.z), rond2(p.a), rond2(p.humain ? p.pitch : p.vise || 0), rond2(p.vy), rond2(p.mx), rond2(p.mz), (p.sol ? 1 : 0) | (p.plane ? 2 : 0) | (p.sonne > 0 ? 4 : 0) | (p.gele > 0 ? 8 : 0) | (p.envol ? 16 : 0), CLES_ARMES.indexOf(p.choix), Math.ceil(p.pv), Math.ceil(p.bouclier)];
+const releve = p => [rond2(p.x), rond2(p.y), rond2(p.z), rond2(p.a), rond2(p.humain ? p.pitch : p.vise || 0), rond2(p.vy), rond2(p.mx), rond2(p.mz), (p.sol ? 1 : 0) | (p.plane ? 2 : 0) | (p.sonne > 0 ? 4 : 0) | (p.gele > 0 ? 8 : 0) | (p.envol ? 16 : 0) | (p.bloque > 0 ? 32 : 0), CLES_ARMES.indexOf(p.choix), Math.ceil(p.pv), Math.ceil(p.bouclier)];
 function diffuse(t) {
   if (S.etat !== 'jeu' || S.gel || S.coupe || !R.liens.length || t - (R.tEnvoi || 0) < RYTHME * 1000 - 4) return; R.tEnvoi = t;
   if (!R.hote) { if (S.moi.vivant) R.positions({ t: rond3(S.temps), m: releve(S.moi) }); return; }
@@ -847,8 +853,8 @@ function suitDistant(p, dt) { // un peu en retard, pour toujours avoir deux posi
   const a = B[0], b = B[1]; let x = a.x, y = a.y, z = a.z, an = a.a, pi = a.pitch;
   if (b && t > a.t) { const k = (t - a.t) / (b.t - a.t); if (hypot(b.x - a.x, b.y - a.y, b.z - a.z) < 7) { x += (b.x - x) * k; y += (b.y - y) * k; z += (b.z - z) * k; } an += ecart(b.a, an) * k; pi += (b.pitch - pi) * k; }
   else if (!b && t > a.t) { const k = min(t - a.t, .25); x += a.vx * k; z += a.vz * k; if (!(a.f & 1)) y = max(appui(x, y + .5, z).y, y + a.vy * k); }
-  const k = hypot(x - p.x, y - p.y, z - p.z) > 7 ? 1 : min(1, dt * 28); p.x += (x - p.x) * k; p.y += (y - p.y) * k; p.z += (z - p.z) * k; p.a += ecart(an, p.a) * k; p.pitch += (pi - p.pitch) * k;
-  p.rx = a.vx; p.rz = a.vz; p.vy = a.vy; p.mx = a.mx; p.mz = a.mz; p.sol = !!(a.f & 1); p.plane = !!(a.f & 2); p.sonne = a.f & 4 ? .3 : 0; p.gele = a.f & 8 ? .3 : 0;
+  const k = hypot(x - p.x, y - p.y, z - p.z) > 7 || (a.f & 32 && !(p.bloque > 0)) ? 1 : min(1, dt * 28); p.x += (x - p.x) * k; p.y += (y - p.y) * k; p.z += (z - p.z) * k; p.a += ecart(an, p.a) * k; p.pitch += (pi - p.pitch) * k;
+  p.rx = a.vx; p.rz = a.vz; p.vy = a.vy; p.mx = a.mx; p.mz = a.mz; p.sol = !!(a.f & 1); p.plane = !!(a.f & 2); p.sonne = a.f & 4 ? .3 : 0; p.gele = a.f & 8 ? .3 : 0; p.bloque = a.f & 32 ? .3 : 0;
   const envol = !!(a.f & 16); if (envol && !p.envol) { const c = Monde.rebonds.find(c => hypot(c.x - p.x, c.z - p.z) < c.R + 1.5); if (c) c.anim = 1; } p.envol = envol; if (p.gele && Math.random() < dt * 9) eclat(p.x, p.y + 1, p.z, '#dff6ff', 1, 2, .12, .5);
 }
 /* --- messages reçus --- */
@@ -884,7 +890,7 @@ const VERS_INVITE = {
   moi(l, armes, planches, score, coffres, prise) { const p = S.moi; if (!p) return; const avant = p.armes.join() + p.choix; Object.assign(p, { armes, planches, score, coffres }); if (prise) p.choix = prise; if (!armes.includes(p.choix)) p.choix = armes[0]; if (avant !== armes.join() + p.choix) armesHud(); },
   dis(l, texte, d) { message(texte, d); }, annonce(l, texte) { annonce(texte); },
   aie(l, i) { aie(S.moi, qui(i)); }, num(l, i, d, b) { if (qui(i)) { chiffre(qui(i), d, b); Sons.joue('touche'); } },
-  choc(l, dx, dz, f, h) { choc(S.moi, dx, dz, f, h); }, elan(l, x, z) { S.moi.kx += x; S.moi.kz += z; }, souleve(l, v) { souleve(S.moi, v); }, gele(l, s) { S.moi.gele = s; }, renait() { renait(S.moi); },
+  choc(l, dx, dz, f, h) { choc(S.moi, dx, dz, f, h); }, elan(l, x, z) { S.moi.kx += x; S.moi.kz += z; }, souleve(l, v) { souleve(S.moi, v); }, gele(l, s) { S.moi.gele = s; }, renait(l, assomme) { renait(S.moi, assomme); },
   boum(l, i, n, x, y, z) { oteTir(qui(i), n); montreBoum({ x, y, z }); },
   usure(l, id, poteau, pv, i) { const c = planche(id); if (c) (poteau ? usePoteau : use)(c, pv, qui(i)); },
   ouvre(l, id, i) { const c = S.coffres[id]; if (c && qui(i)) montreOuvre(c, qui(i)); }, sac(l, id, x, y, z, i) { creeCoffre(x, y, z, 0, true).pour = qui(i); },
@@ -986,7 +992,7 @@ bouton('b-tir', e => { entree.tir = true; if (!entree.regard) entree.regard = { 
 bouton('b-saut', () => { entree.saut = true; }, () => { entree.saut = false; });
 const pose = () => { const p = S.moi; if (S.course || S.gel) return; entree.apercu = 2.5; if (p && p.vivant && !p.plane) construit(p, p.a); };
 bouton('b-construit', pose);
-addEventListener('keydown', e => { if (S.etat !== 'jeu') return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(e.code)) e.preventDefault(); if (e.repeat) return; entree.touches[e.code] = true; if (e.code === 'KeyE') pose(); if (e.code === 'KeyP' || e.code === 'Escape') pause(true); const n = +(/^(?:Digit|Numpad)([1-9])$/.exec(e.code) || [])[1]; /* la touche elle-même : sans Majuscule sur un clavier français */ if (n >= 1 && S.moi.vivant && S.moi.armes[n - 1]) { S.moi.choix = S.moi.armes[n - 1]; armesHud(); } });
+addEventListener('keydown', e => { if (S.etat !== 'jeu') return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(e.code)) e.preventDefault(); if (e.repeat) return; entree.touches[e.code] = true; if (e.code === 'KeyE') pose(); if (e.code === 'KeyP' || e.code === 'Escape') pause(true); const n = +(/^(?:Digit|Numpad)([1-9])$/.exec(e.code) || [])[1]; /* la touche elle-même : sans Majuscule sur un clavier français */ if (n >= 1 && S.moi.vivant && S.moi.armes[n - 1]) choisitArme(S.moi.armes[n - 1]); });
 addEventListener('keyup', e => { entree.touches[e.code] = false; });
 for (const n of ['gesturestart', 'contextmenu', 'dblclick', 'selectstart']) document.addEventListener(n, e => { if (!(e.target.closest && e.target.closest('.libre'))) e.preventDefault(); });
 document.addEventListener('touchmove', e => { if (!(e.target.closest && e.target.closest('.defile'))) e.preventDefault(); }, { passive: false });
