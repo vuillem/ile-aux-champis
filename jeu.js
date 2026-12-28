@@ -180,7 +180,7 @@ function construit(p, angle) {
   if (!p.sol) { const h = dessusConstruction(r, p.x, p.z); if (h !== null && p.y > h - 2.2 && p.y < h + .3) { p.vy = 0; p.y = h + .02; } }
   Sons.joue('pose', attenue(p)); eclat(r.x, r.y + .5, r.z, ['#eeb673', '#fff3d6'], 6, 3); return true;
 }
-function detruit(c) { const i = Monde.constructions.indexOf(c); if (i < 0) return; Monde.constructions.splice(i, 1); scene.remove(c.g); c.mat.dispose(); for (const o of Monde.constructions) if (o.base === c) o.chute = .16; /* ce qui repose dessus s'écroule */ eclat(c.x, c.y + 1, c.z, ['#e0a05c', '#b06a34'], 14, 5, .22); Sons.joue('casse', attenue(c)); }
+function detruit(c) { const i = Monde.constructions.indexOf(c); if (i < 0) return; if (c.casseur) for (const p of S.persos) if (p !== c.casseur && (p.support === c || (!p.sol && p.derniere === c && S.temps - p.tDerniere < .6))) p.effondre = true; Monde.constructions.splice(i, 1); scene.remove(c.g); c.mat.dispose(); for (const o of Monde.constructions) if (o.base === c) { o.chute = .16; o.casseur = o.casseur || c.casseur; } /* ce qui repose dessus s'écroule */ eclat(c.x, c.y + 1, c.z, ['#e0a05c', '#b06a34'], 14, 5, .22); Sons.joue('casse', attenue(c)); }
 
 /* ---------- état d'une partie ---------- */
 const S = { etat: 'menu', persos: [], tirs: [], coffres: [], butins: [], temps: 0, zone: null, niveau: NIVEAUX.facile, moi: null };
@@ -245,6 +245,15 @@ function majZone(dt) {
 const horsZone = p => !S.course && hypot(p.x - S.zone.x, p.z - S.zone.z) > S.zone.r;
 
 /* ---------- mouvement ---------- */
+/* ---------- dégâts de chute (sauf dans la course) ---------- */
+const CHUTE_SURE = 6.6, CHUTE = [[CHUTE_SURE, 0], [9, 15], [12, 35], [15, 60]]; // hauteur en mètres, points perdus ; un étage = 3 m, avec un peu de marge pour les pentes
+const degatsChute = h => { if (!(h > CHUTE_SURE)) return 0; for (let i = 1; i < CHUTE.length; i++) { const [a, d] = CHUTE[i - 1], [b, e] = CHUTE[i]; if (h < b) return d + (e - d) * (h - a) / (b - a); } return CHUTE[CHUTE.length - 1][1]; };
+function atterrit(p, h) { // la hauteur se compte depuis le dernier appui : un saut n'ajoute rien
+  let d = degatsChute(h); const aide = p.effondre; p.effondre = false; if (!d || S.course || !p.vivant || S.etat !== 'jeu' || S.finie) return;
+  if (garde.niveau === 'facile') d /= 2; if (aide) d /= 2; d = Math.round(d); if (!d) return; // tour détruite par un autre : moitié moins
+  const b = min(p.bouclier, d); p.bouclier -= b; p.pv = max(min(p.pv, 1), p.pv - (d - b)); p.flash = .15; // une chute n'élimine jamais
+  eclat(p.x, p.y + .2, p.z, '#fff3d6', 10, 4, .16); if (p.humain) { Sons.joue('aie'); $('rouge').style.opacity = .8; message(`Aïe ! Chute de ${Math.round(h)} m : −${d}`, 1.8); }
+}
 function bouge(p, dt) {
   let v = p.humain && !p.auto ? VITESSE : S.course ? VITESSE_COURSE * (p.envol ? max(1, p.vit) : p.vit) : VITESSE_BOT; v *= allure(p); if (p.plane) v = 12;
   if (p.sonne > 0) { p.sonne -= dt; v *= .15; } if (p.gele > 0) { p.gele -= dt; v *= .45; if (Math.random() < dt * 9) eclat(p.x, p.y + 1, p.z, '#dff6ff', 1, 2, .12, .5); } const frein = Math.exp(-dt * 2.6); p.kx *= frein; p.kz *= frein;
@@ -256,11 +265,13 @@ function bouge(p, dt) {
   if (Monde.plafond && p.y > Monde.plafond - 3) p.vy = min(p.vy, 0);
   p.y += p.vy * dt; const s = appui(p.x, p.y + (p.vy < 0 ? -p.vy * dt : 0), p.z);
   p.sol = false;
-  if (p.y <= s.y || (avant && p.vy <= 0 && p.y - s.y < .55)) { if (p.plane) { p.plane = false; eclat(p.x, s.y + .2, p.z, '#fff3d6', 8, 3); } p.y = s.y; p.vy = 0; p.sol = true; p.envol = false; p.support = s.objet; if (s.objet && s.objet.type) { p.derniere = s.objet; p.tDerniere = S.temps; } } else p.support = null;
+  if (p.y <= s.y || (avant && p.vy <= 0 && p.y - s.y < .55)) { if (p.plane) { p.plane = false; eclat(p.x, s.y + .2, p.z, '#fff3d6', 8, 3); } p.y = s.y; p.vy = 0; p.sol = true; p.support = s.objet; if (s.objet && s.objet.type) { p.derniere = s.objet; p.tDerniere = S.temps; } } else p.support = null;
+  const parachute = p.plane || (p.sol && p.yAppui === undefined);
   p.rebond -= dt;
   if (p.rebond <= 0) for (const b of Monde.rebonds) if (abs(b.x - p.x) < b.R + .2 && abs(b.z - p.z) < b.R + .2 && hypot(b.x - p.x, b.z - p.z) < b.R + .1 && p.y < b.y + 1.4 && p.y > b.y - 1) {
     p.vy = REBOND; p.envol = true; p.sol = false; p.support = null; p.rebond = .5; p.plane = false; b.anim = 1; p.y = max(p.y, b.y + 1.3); Sons.joue('boing', attenue(p)); eclat(b.x, b.y + 1.3, b.z, ['#ffe14d', '#ff7a4d'], 8, 4);
   }
+  if (p.sol) { if (!parachute && !p.envol) atterrit(p, p.yAppui - p.y); p.yAppui = p.y; p.envol = false; p.effondre = false; } // ni après un rebond, ni en parachute
   if (!Monde.parcours && p.y < .15 && Monde.plat === undefined) p.y = .15;
 }
 function saute(p) { if (p.sol) { p.vy = SAUT; p.sol = false; p.support = null; if (p.humain) Sons.joue('saut'); } }
@@ -406,19 +417,19 @@ function explose(t) { // le souffle ne traverse pas le décor, et une planche en
     blesse(p, t.w.degats * (1 - .55 * d / t.w.splash) * abri * moi, t.par); if (!p.vivant) continue; p.vy = max(p.vy, p === t.par ? 7 : 5); p.sol = false; p.support = null;
   }
   for (const c of Monde.constructions.slice()) { // une planche proche casse d'un coup, même occupée ; plus loin, elle est seulement abîmée
-    if (c.par === t.par && c !== t.touche) continue; const o = c.poteau, e = o ? hypot(t.x - c.x, t.y - min(o.haut, max(o.bas, t.y)), t.z - c.z) : 99; if (e < CASSE_PLANCHE) abimePoteau(c, PV_POTEAU); else if (e < t.w.splash) abimePoteau(c, 20);
-    const d = loinDe(c, t.x, t.y, t.z); if (d < CASSE_PLANCHE) abime(c, PV_PLANCHE); else if (d < t.w.splash) abime(c, 28);
+    if (c.par === t.par && c !== t.touche) continue; const o = c.poteau, e = o ? hypot(t.x - c.x, t.y - min(o.haut, max(o.bas, t.y)), t.z - c.z) : 99; if (e < CASSE_PLANCHE) abimePoteau(c, PV_POTEAU, t.par); else if (e < t.w.splash) abimePoteau(c, 20, t.par);
+    const d = loinDe(c, t.x, t.y, t.z); if (d < CASSE_PLANCHE) abime(c, PV_PLANCHE, t.par); else if (d < t.w.splash) abime(c, 28, t.par);
   }
 }
-function abimePoteau(c, d) { // le poteau s'amincit, puis cède : sa planche bascule, avec tout ce qui repose dessus
-  const p = c.poteau; if (!p || p.pv <= 0) return; p.pv -= d; const e = 1.35 * (.45 + .55 * max(0, p.pv / PV_POTEAU)); p.m.scale.x = p.m.scale.z = e;
+function abimePoteau(c, d, par) { // le poteau s'amincit, puis cède : sa planche bascule, avec tout ce qui repose dessus
+  const p = c.poteau; if (!p || p.pv <= 0) return; p.pv -= d; c.casseur = par; const e = 1.35 * (.45 + .55 * max(0, p.pv / PV_POTEAU)); p.m.scale.x = p.m.scale.z = e;
   if (p.pv <= 0) { p.m.visible = false; c.chute = c.bascule = .3; eclat(c.x, (p.bas + p.haut) / 2, c.z, ['#fff0d2', '#e8cf9a'], 12, 4, .18); Sons.joue('casse', attenue(c) * .7); }
 }
 function poteauEntre(x0, y0, z0, x1, y1, z1, rayon, sauf) { // un tir touche-t-il un poteau ? (sauf ceux de « sauf »)
   const dx = x1 - x0, dz = z1 - z0, l2 = dx * dx + dz * dz;
   return Monde.constructions.find(c => { const p = c.poteau; if (!p || p.pv <= 0 || (sauf && c.par === sauf)) return false; const t = l2 ? min(1, max(0, ((c.x - x0) * dx + (c.z - z0) * dz) / l2)) : 0, y = y0 + (y1 - y0) * t; return y > p.bas && y < p.haut && hypot(x0 + dx * t - c.x, z0 + dz * t - c.z) < rayon; });
 }
-function abime(c, d) { c.pv -= d; c.mat.color.setScalar(.45 + .55 * max(0, c.pv / PV_PLANCHE)); if (c.pv <= 0) detruit(c); }
+function abime(c, d, par) { c.pv -= d; c.casseur = par; c.mat.color.setScalar(.45 + .55 * max(0, c.pv / PV_PLANCHE)); if (c.pv <= 0) detruit(c); }
 function heurteDecor(t) { // obstacles mobiles de la course : boules, marteaux, barres
   const m = t.w.taille * .6;
   return Monde.obstacles.some(o => { if (o.type === 'boule') return hypot(t.x - o.x, t.y - o.by, t.z - o.bz) < o.r + m; if (o.type === 'marteau') return hypot(t.x - o.bx, t.y - o.by, t.z - o.z) < o.r + m; if (o.type !== 'barre' || abs(t.y - o.y) > .5 + m) return false;
@@ -450,9 +461,9 @@ function majTirs(dt) {
         const c = plancheEntre(px, py, pz, t.x, t.y, t.z, boum ? null : t.par);
         if (c) { t.x = px; t.y = py; t.z = pz; eclat(t.x, t.y, t.z, '#eeb673', 4, 3, .12, .4);
           if (t.vie) { const pente = c.type === 'rampe' ? MONTEE / COTE : 0, l = hypot(1, pente), nx = -sin(c.a) * pente / l, ny = 1 / l, nz = -cos(c.a) * pente / l, v = t.vx * nx + t.vy * ny + t.vz * nz; t.vx = (t.vx - 1.6 * v * nx) * .85; t.vy = (t.vy - 1.6 * v * ny) * .95; t.vz = (t.vz - 1.6 * v * nz) * .85; break; }
-          fini = true; t.touche = c; if (!boum) abime(c, t.w.degats); }
+          fini = true; t.touche = c; if (!boum) abime(c, t.w.degats, t.par); }
         else { const q = poteauEntre(px, py, pz, t.x, t.y, t.z, (t.par.humain ? .4 : .25) + (boum ? .1 : 0), boum && t.d > 1 ? null : t.par);
-          if (q) { fini = true; t.touche = q; eclat(t.x, t.y, t.z, '#fff0d2', 4, 3, .12, .4); if (!boum) abimePoteau(q, t.w.degats); } }
+          if (q) { fini = true; t.touche = q; eclat(t.x, t.y, t.z, '#fff0d2', 4, 3, .12, .4); if (!boum) abimePoteau(q, t.w.degats, t.par); } }
       }
     }
     if (t.vie && !fini && (t.vie -= dt) <= 0) fini = true;
@@ -491,6 +502,16 @@ function suitTour(b, dt) { // monte sa tour pièce par pièce (rampe, plateforme
     }
   }
   const k = min(1, d * 1.4 + .15); return [dx / (d || 1) * k, dz / (d || 1) * k];
+}
+// au bord d'une grande chute, un adversaire cherche un autre côté ; s'il n'y en a pas, il attend puis saute au moins haut
+function eviteChute(b, dx, dz) {
+  const I = b.ia, ref = b.sol ? b.y : b.yAppui, l = hypot(dx, dz), vide = (a, k = 1.3) => { const x = b.x + sin(a) * k, z = b.z + cos(a) * k; return rebondEn(x, appui(x, b.y + .5, z).y + .5, z, .3) ? 0 : ref - appui(x, b.y + .5, z).y; };
+  if (ref === undefined) return [dx, dz];
+  const a0 = Math.atan2(dx, dz); if (vide(a0) <= CHUTE_SURE || vide(a0, 0) > CHUTE_SURE) { if (b.sol && S.temps - (I.bordA || 0) > 1.5) I.bord = 0; return [dx, dz]; }
+  if (!b.sol) return [0, 0]; if (!I.bord) I.bord = S.temps; I.bordA = S.temps;
+  if (horsZone(b) || S.temps - I.bord > 6) { let m = a0, bas = 1e9; for (let k = 0; k < 12; k++) { const a = k * PI / 6, h = vide(a, 2.6); if (h < bas) { bas = h; m = a; } } I.ose = S.temps + 1.6; I.devie = 1.2; I.angle = m; I.bord = 0; return [sin(m), cos(m)]; }
+  for (let k = 1; k < 7; k++) for (const s of [1, -1]) { const a = a0 + s * k * .5 * I.cote; if (vide(a) <= CHUTE_SURE) return [sin(a) * l, cos(a) * l]; }
+  return [0, 0];
 }
 function pense(b, dt) {
   const I = b.ia, z = S.zone, C = b.car; I.t -= dt; I.tAgr -= dt; I.monte -= dt; I.devie -= dt;
@@ -555,6 +576,7 @@ function pense(b, dt) {
     if (I.contour > 0 && !bloque(I.angleC)) { dx = sin(I.angleC) * l; dz = cos(I.angleC) * l; }
     else if (bloque(a0)) { if (!solide(b.x + sin(a0) * 1.7, b.y + 2.4, b.z + cos(a0) * 1.7)) saute(b); else { if (!(I.memoire > S.temps)) I.sens = Math.random() < .5 ? 1 : -1; I.memoire = S.temps + 3; for (let k = 1; k < 7; k++) { const a = a0 + I.sens * k * .5; if (!bloque(a)) { I.angleC = a; I.contour = .3; dx = sin(a) * l; dz = cos(a) * l; break; } } } }
   }
+  if (!S.course && (dx || dz) && !b.plane && !b.envol && !(I.ose > S.temps)) { [dx, dz] = eviteChute(b, dx, dz); }
   b.mx += (dx - b.mx) * min(1, dt * 8); b.mz += (dz - b.mz) * min(1, dt * 8);
 }
 
