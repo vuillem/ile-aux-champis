@@ -180,7 +180,7 @@ function construit(p, angle) {
   if (!p.sol) { const h = dessusConstruction(r, p.x, p.z); if (h !== null && p.y > h - 2.2 && p.y < h + .3) { p.vy = 0; p.y = h + .02; } }
   Sons.joue('pose', attenue(p)); eclat(r.x, r.y + .5, r.z, ['#eeb673', '#fff3d6'], 6, 3); return true;
 }
-function detruit(c) { const i = Monde.constructions.indexOf(c); if (i < 0) return; if (c.casseur) for (const p of S.persos) if (p !== c.casseur && (p.support === c || (!p.sol && p.derniere === c && S.temps - p.tDerniere < .6))) p.effondre = true; Monde.constructions.splice(i, 1); scene.remove(c.g); c.mat.dispose(); for (const o of Monde.constructions) if (o.base === c) { o.chute = .16; o.casseur = o.casseur || c.casseur; } /* ce qui repose dessus s'écroule */ eclat(c.x, c.y + 1, c.z, ['#e0a05c', '#b06a34'], 14, 5, .22); Sons.joue('casse', attenue(c)); }
+function detruit(c) { const i = Monde.constructions.indexOf(c); if (i < 0) return; if (c.casseur) for (const p of S.persos) if (p !== c.casseur && (p.support === c || (!p.sol && p.derniere === c && S.temps - p.tDerniere < .6))) p.effondre = c.casseur; Monde.constructions.splice(i, 1); scene.remove(c.g); c.mat.dispose(); for (const o of Monde.constructions) if (o.base === c) { o.chute = .16; o.casseur = o.casseur || c.casseur; } /* ce qui repose dessus s'écroule */ eclat(c.x, c.y + 1, c.z, ['#e0a05c', '#b06a34'], 14, 5, .22); Sons.joue('casse', attenue(c)); }
 
 /* ---------- état d'une partie ---------- */
 const S = { etat: 'menu', persos: [], tirs: [], coffres: [], butins: [], temps: 0, zone: null, niveau: NIVEAUX.facile, moi: null };
@@ -246,13 +246,15 @@ const horsZone = p => !S.course && hypot(p.x - S.zone.x, p.z - S.zone.z) > S.zon
 
 /* ---------- mouvement ---------- */
 /* ---------- dégâts de chute (sauf dans la course) ---------- */
-const CHUTE_SURE = 6.6, CHUTE = [[CHUTE_SURE, 0], [9, 15], [12, 35], [15, 60]]; // hauteur en mètres, points perdus ; un étage = 3 m, avec un peu de marge pour les pentes
+const CHUTE_SURE = 6.6, CHUTE_MORTELLE = 14.4, CHUTE = [[CHUTE_SURE, 0], [9, 25], [12, 55], [15, 90]]; // hauteur en mètres, points perdus ; un étage = 3 m, avec un peu de marge pour les pentes
 const degatsChute = h => { if (!(h > CHUTE_SURE)) return 0; for (let i = 1; i < CHUTE.length; i++) { const [a, d] = CHUTE[i - 1], [b, e] = CHUTE[i]; if (h < b) return d + (e - d) * (h - a) / (b - a); } return CHUTE[CHUTE.length - 1][1]; };
+const coutChute = (h, casseur) => degatsChute(h) * (garde.niveau === 'facile' ? .5 : 1) * (casseur ? .5 : 1); // tour détruite par un autre : moitié moins
 function atterrit(p, h) { // la hauteur se compte depuis le dernier appui : un saut n'ajoute rien
-  let d = degatsChute(h); const aide = p.effondre; p.effondre = false; if (!d || S.course || !p.vivant || S.etat !== 'jeu' || S.finie) return;
-  if (garde.niveau === 'facile') d /= 2; if (aide) d /= 2; d = Math.round(d); if (!d) return; // tour détruite par un autre : moitié moins
-  const b = min(p.bouclier, d); p.bouclier -= b; p.pv = max(min(p.pv, 1), p.pv - (d - b)); p.flash = .15; // une chute n'élimine jamais
+  const casseur = p.effondre; p.effondre = null; if (S.course || !p.vivant || S.etat !== 'jeu' || S.finie) return;
+  const d = Math.round(coutChute(h, casseur)); if (!d) return;
+  const b = min(p.bouclier, d); p.bouclier -= b; p.pv -= d - b; p.flash = .15; const fatale = p.pv <= 0 && h >= CHUTE_MORTELLE; if (!fatale) p.pv = max(1, p.pv); // sous 5 étages, une chute n'élimine jamais
   eclat(p.x, p.y + .2, p.z, '#fff3d6', 10, 4, .16); if (p.humain) { Sons.joue('aie'); $('rouge').style.opacity = .8; message(`Aïe ! Chute de ${Math.round(h)} m : −${d}`, 1.8); }
+  if (fatale) elimine(p, casseur || null, false, true);
 }
 function bouge(p, dt) {
   let v = p.humain && !p.auto ? VITESSE : S.course ? VITESSE_COURSE * (p.envol ? max(1, p.vit) : p.vit) : VITESSE_BOT; v *= allure(p); if (p.plane) v = 12;
@@ -271,7 +273,7 @@ function bouge(p, dt) {
   if (p.rebond <= 0) for (const b of Monde.rebonds) if (abs(b.x - p.x) < b.R + .2 && abs(b.z - p.z) < b.R + .2 && hypot(b.x - p.x, b.z - p.z) < b.R + .1 && p.y < b.y + 1.4 && p.y > b.y - 1) {
     p.vy = REBOND; p.envol = true; p.sol = false; p.support = null; p.rebond = .5; p.plane = false; b.anim = 1; p.y = max(p.y, b.y + 1.3); Sons.joue('boing', attenue(p)); eclat(b.x, b.y + 1.3, b.z, ['#ffe14d', '#ff7a4d'], 8, 4);
   }
-  if (p.sol) { if (!parachute && !p.envol) atterrit(p, p.yAppui - p.y); p.yAppui = p.y; p.envol = false; p.effondre = false; } // ni après un rebond, ni en parachute
+  if (p.sol) { if (!parachute && !p.envol) atterrit(p, p.yAppui - p.y); p.yAppui = p.y; p.envol = false; p.effondre = null; } // ni après un rebond, ni en parachute
   if (!Monde.parcours && p.y < .15 && Monde.plat === undefined) p.y = .15;
 }
 function saute(p) { if (p.sol) { p.vy = SAUT; p.sol = false; p.support = null; if (p.humain) Sons.joue('saut'); } }
@@ -392,11 +394,11 @@ function blesse(v, d, par, x, y, z) {
   if (S.course && par && !(v.sonne > 0)) { const x2 = v.x - par.x, z2 = v.z - par.z, n = hypot(x2, z2) || 1; v.kx += x2 / n * 1.6; v.kz += z2 / n * 1.6; }
   if (v.pv <= 0) { if (S.course) { if (par) par.score++; if (par && par.humain) annonce(`${v.nom} repart en arrière !`); renait(v); } else elimine(v, par, soi); }
 }
-function elimine(v, par, soi = false) {
+function elimine(v, par, soi = false, chute = false) {
   v.vivant = false; v.pv = 0; v.fin = 2.2; v.bulle = new T.Mesh(geoBulle, matBulle); scene.add(v.bulle); v.para.visible = false; v.M.arme.visible = false;
   eclat(v.x, v.y + 1, v.z, [v.couleur, '#ffffff', '#ffe46b'], 20, 6, .22, .9); Sons.joue('dodo', v.humain ? 1 : attenue(v));
   if (par) par.score++; const reste = S.persos.filter(p => p.vivant).length;
-  journal(soi ? (v.humain ? 'Tu as été pris dans ton explosion' : `${v.nom} a été pris dans son explosion`) : par ? `${par.nom === 'Toi' ? 'Tu as' : par.nom + ' a'} envoyé ${v.humain ? 'ton perso' : v.nom} au dodo` : `${v.humain ? 'Tu es resté' : v.nom + ' est resté'} dans la brume`, par && par.humain);
+  journal(soi ? (v.humain ? 'Tu as été pris dans ton explosion' : `${v.nom} a été pris dans son explosion`) : par ? `${par.nom === 'Toi' ? 'Tu as' : par.nom + ' a'} envoyé ${v.humain ? 'ton perso' : v.nom} au dodo` : chute ? (v.humain ? 'Tu es tombé de trop haut' : `${v.nom} est tombé de trop haut`) : `${v.humain ? 'Tu es resté' : v.nom + ' est resté'} dans la brume`, par && par.humain);
   if (par && par.humain) annonce(`${v.nom} fait dodo !`);
   if (!v.humain) { creeCoffre(v.x, appui(v.x, v.y + .5, v.z).y, v.z, 0, true).pour = par && par.humain ? par : null; laisseArmes(v, par); }
   if (v.humain) finit(reste + 1); else if (reste === 1 && S.moi.vivant) finit(1);
@@ -509,7 +511,7 @@ function eviteChute(b, dx, dz) {
   if (ref === undefined) return [dx, dz];
   const a0 = Math.atan2(dx, dz); if (vide(a0) <= CHUTE_SURE || vide(a0, 0) > CHUTE_SURE) { if (b.sol && S.temps - (I.bordA || 0) > 1.5) I.bord = 0; return [dx, dz]; }
   if (!b.sol) return [0, 0]; if (!I.bord) I.bord = S.temps; I.bordA = S.temps;
-  if (horsZone(b) || S.temps - I.bord > 6) { let m = a0, bas = 1e9; for (let k = 0; k < 12; k++) { const a = k * PI / 6, h = vide(a, 2.6); if (h < bas) { bas = h; m = a; } } I.ose = S.temps + 1.6; I.devie = 1.2; I.angle = m; I.bord = 0; return [sin(m), cos(m)]; }
+  if (horsZone(b) || S.temps - I.bord > 6) { let m = a0, bas = 1e9; for (let k = 0; k < 12; k++) { const a = k * PI / 6, h = vide(a, 2.6); if (h < bas) { bas = h; m = a; } } if (!horsZone(b) && bas >= CHUTE_MORTELLE && coutChute(bas) >= b.pv + b.bouclier) { I.bord = S.temps - 4; return [0, 0]; } I.ose = S.temps + 1.6; I.devie = 1.2; I.angle = m; I.bord = 0; return [sin(m), cos(m)]; }
   for (let k = 1; k < 7; k++) for (const s of [1, -1]) { const a = a0 + s * k * .5 * I.cote; if (vide(a) <= CHUTE_SURE) return [sin(a) * l, cos(a) * l]; }
   return [0, 0];
 }
