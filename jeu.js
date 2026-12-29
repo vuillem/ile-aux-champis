@@ -2,11 +2,11 @@
 {
 /* ================= réglages faciles à modifier ================= */
 // coffres : secondes avant que les adversaires les ouvrent, distance laissée libre autour du joueur, nombre maximum par adversaire
-// sape : envie de casser les constructions ; campe : secondes avant qu'un tireur de loin immobile soit pris en chasse ; chasseurs : combien viennent le déloger
+// sape : envie de casser les constructions ; campe : secondes avant qu'un tireur de loin immobile soit pris en chasse ; chasseurs : combien viennent le déloger ; assaut : envie de bâtir une passerelle jusqu'à celui qui campe en hauteur
 const NIVEAUX = {
-  facile: { bots: 7, erreur: 3.4, degats: .3, reaction: 1.3, pause: 1.8, surJoueur: 1, repit: 32, aide: .30, planches: 20, course: .84, sape: .4, campe: 16, chasseurs: 1, coffres: { attente: 30, garde: 32, max: 2 } },
-  normal: { bots: 11, erreur: 2.3, degats: .36, reaction: .9, pause: 1.2, surJoueur: 2, repit: 24, aide: .20, planches: 14, course: .95, sape: .7, campe: 10, chasseurs: 2, coffres: { attente: 18, garde: 22, max: 4 } },
-  costaud: { bots: 15, erreur: 1.4, degats: .42, reaction: .6, pause: .9, surJoueur: 2, repit: 22, aide: .12, planches: 12, course: 1.03, sape: 1, campe: 7, chasseurs: 3, coffres: { attente: 12, garde: 17, max: 5 } } };
+  facile: { bots: 7, erreur: 3.4, degats: .3, reaction: 1.3, pause: 1.8, surJoueur: 1, repit: 32, aide: .30, planches: 20, course: .84, sape: .4, campe: 16, chasseurs: 1, assaut: .05, coffres: { attente: 30, garde: 32, max: 2 } },
+  normal: { bots: 11, erreur: 2.3, degats: .36, reaction: .9, pause: 1.2, surJoueur: 2, repit: 24, aide: .20, planches: 14, course: .95, sape: .7, campe: 10, chasseurs: 2, assaut: .12, coffres: { attente: 18, garde: 22, max: 4 } },
+  costaud: { bots: 15, erreur: 1.4, degats: .42, reaction: .6, pause: .9, surJoueur: 2, repit: 22, aide: .12, planches: 12, course: 1.03, sape: 1, campe: 7, chasseurs: 3, assaut: .25, coffres: { attente: 12, garde: 17, max: 5 } } };
 // cadence : temps de rechargement, en secondes entre deux tirs.
 // allure : vitesse de déplacement avec l'arme en main (1 par défaut). Grosse et puissante, elle ralentit ; légère, elle accélère.
 const ARMES = {
@@ -30,11 +30,11 @@ const PRIX_ARMES = { ventouses: 80, confettis: 120, spores: 120, glace: 150, res
 // Caractères des adversaires. tour : envie de bâtir ; etages : hauteur visée ; fuite : vie sous laquelle il se met à l'abri.
 // prudence : envie de tirer depuis une cachette ; evite : chance de contourner un adversaire au lieu de l'affronter ; bord : chance de se placer en limite de zone.
 const CARACTERES = {
-  debutant: { nom: 'débutant', erreur: 1.6, reaction: 1.6, pause: 1.4, tour: 0, abri: 0, fuite: 20, pref: 1, prudence: .2, evite: .3, bord: .35, sape: .4, planches: 0 },
-  fonceur: { nom: 'fonceur', erreur: 1.05, reaction: .8, pause: .6, tour: 0, abri: 0, fuite: 0, pref: .5, prudence: .08, evite: 0, bord: .15, sape: .9, planches: 5, arme: ['spores', 'ressort', 'confettis'] },
+  debutant: { nom: 'débutant', erreur: 1.6, reaction: 1.6, pause: 1.4, tour: 0, abri: 0, fuite: 20, pref: 1, prudence: .2, evite: .3, bord: .35, sape: .4, planches: 6 },
+  fonceur: { nom: 'fonceur', erreur: 1.05, reaction: .8, pause: .6, tour: 0, abri: 0, fuite: 0, pref: .5, prudence: .08, evite: 0, bord: .15, sape: .9, planches: 14, arme: ['spores', 'ressort', 'confettis'] },
   batisseur: { nom: 'bâtisseur', erreur: 1, reaction: 1, pause: 1, tour: .3, etages: [2, 5], abri: .25, fuite: 35, pref: 1.2, prudence: .5, evite: .3, bord: .4, sape: .5, planches: 24 },
-  tireur: { nom: 'tireur de loin', erreur: .65, reaction: 1.1, pause: 1.1, tour: .16, etages: [2, 3], abri: .1, fuite: 40, pref: 1.7, prudence: .65, evite: .25, bord: .75, sape: .6, planches: 14, arme: ['arc', 'ventouses'] },
-  stratege: { nom: 'stratège', erreur: .75, reaction: .75, pause: .8, tour: .12, etages: [1, 3], abri: .5, fuite: 55, pref: 1, prudence: .85, evite: .4, bord: .55, sape: .9, planches: 18, anticipe: true } };
+  tireur: { nom: 'tireur de loin', erreur: .65, reaction: 1.1, pause: 1.1, tour: .16, etages: [2, 3], abri: .1, fuite: 40, pref: 1.7, prudence: .65, evite: .25, bord: .75, sape: .6, planches: 16, arme: ['arc', 'ventouses'] },
+  stratege: { nom: 'stratège', erreur: .75, reaction: .75, pause: .8, tour: .12, etages: [1, 3], abri: .5, fuite: 55, pref: 1, prudence: .85, evite: .4, bord: .55, sape: .9, planches: 22, anticipe: true } };
 const MELANGE = { facile: ['debutant', 'batisseur', 'debutant', 'fonceur', 'debutant', 'tireur', 'batisseur'], normal: ['batisseur', 'debutant', 'fonceur', 'stratege', 'tireur', 'debutant', 'batisseur', 'fonceur', 'debutant', 'stratege', 'tireur'], costaud: ['stratege', 'batisseur', 'tireur', 'fonceur', 'stratege', 'batisseur', 'debutant', 'fonceur', 'tireur', 'stratege', 'batisseur', 'fonceur', 'stratege', 'debutant', 'tireur'] };
 const ZONES = [ // attente, durée du rétrécissement, nouveau rayon, dégâts par seconde
   [50, 32, 68, 2], [28, 25, 40, 3], [22, 20, 20, 5], [15, 18, 8, 7], [12, 15, 0, 9]];
@@ -184,8 +184,9 @@ function construit(p, angle) {
   if (S.course) return false;
   if (p.planches < 1) { if (p.moi) message('Plus de planches ! Ouvre un coffre.'); return false; }
   const r = plan(p, angle); if (!r) return false;
-  p.planches--; batit(r, p, num(p) * 100000 + ++S.nPlanche); if (R.actif) R.tous('pose', r.id, r.type, r.x, r.y, r.z, r.a, r.base ? r.base.id : 0, num(p)); return true;
+  pieceDe(r, p); return true;
 }
+function pieceDe(r, p) { p.planches--; batit(r, p, num(p) * 100000 + ++S.nPlanche); if (R.actif) R.tous('pose', r.id, r.type, r.x, r.y, r.z, r.a, r.base ? r.base.id : 0, num(p)); }
 function batit(r, p, id) {
   r.id = id; r.pv = PV_PLANCHE; r.par = p; r.t = 0;
   r.g = new T.Group(); r.g.position.set(r.x, r.y, r.z); r.g.rotation.y = r.a;
@@ -612,7 +613,37 @@ function chercheSape(b) { // quelqu'un de perché, ou caché juste derrière une
   } if (best) { best.t = 0; best.fin = S.temps + hasard(6, 10); best.fois = I.sape && I.sape.e === best.e ? I.sape.fois : 0; } return best;
 }
 // un tireur de loin qui ne bouge plus : arc ou lunette en main, il a tiré depuis peu
-function suitCampeur(p, dt) { if (!p.ancre || p.plane || hypot(p.x - p.ancre[0], p.z - p.ancre[1]) > 7) { p.ancre = [p.x, p.z]; p.tCampe = 0; } else if (ARMES[p.choix].pref >= 26 && S.temps - (p.tTir || -99) < 15) p.tCampe += dt; else p.tCampe = max(0, p.tCampe - dt); }
+function suitCampeur(p, dt) { if (!p.ancre || p.plane || hypot(p.x - p.ancre[0], p.z - p.ancre[1]) > 7) { p.ancre = [p.x, p.z]; p.tCampe = p.tHaut = 0; return; }
+  p.tHaut = p.y - hauteur(p.x, p.z) > 3 ? p.tHaut + dt : max(0, p.tHaut - dt * 2); // perché au même endroit, quelle que soit son arme
+  if (ARMES[p.choix].pref >= 26 && S.temps - (p.tTir || -99) < 15) p.tCampe += dt; else p.tCampe = max(0, p.tCampe - dt); }
+/* passerelle d'assaut : une ligne droite de rampes, puis de plateformes, depuis le sol jusqu'à celui qui est perché */
+function traceVers(b, e) {
+  const z = S.zone, vers = Math.atan2(b.x - e.x, b.z - e.z), fin = e.y + .1; let best = null, bs = 1e9;
+  for (let k = 0; k < 16; k++) for (let plats = 1; plats < 4; plats++) {
+    const a = vers + (k & 1 ? -1 : 1) * (k + 1 >> 1) * PI / 8, sx = sin(a), sz = cos(a), L = []; let bon = true, pied = null;
+    for (let n = 0; n < 14 && bon && !pied; n++) {
+      const rampe = n >= plats, m = 3.2 + 4 * n, y = rampe ? fin - MONTEE * (n - plats + 1) : fin, x = e.x + sx * m, q = e.z + sz * m;
+      if (Monde.boite ? max(abs(x), abs(q)) > Monde.boite - 2.2 || y > 33 : hypot(x, q) > RAYON_ILE - 4) { bon = false; break; }
+      if (y - hauteur(x, q) > 27) { bon = false; break; }
+      for (let l = -1.6; l < 2 && bon; l += .8) { const h = rampe ? y + MONTEE * (2 - l) / 4 : y, u = x + sx * l, v = q + sz * l, sol = appui(u, h + 1.3, v).y; if (sol > h + .5 && !rampe) bon = false; for (const w of [-.55, .55]) for (const g of [.9, 1.7]) if (bon && h + g > sol + .5 && solide(u + sz * w, h + g, v - sx * w)) bon = false; }
+      L.push({ type: rampe ? 'rampe' : 'plateforme', x, y, z: q, a: a + PI });
+      if (bon && rampe) { const u = x + sx * 2, v = q + sz * 2, sol = appui(u, y + MONTEE, v).y; if (sol > y - .3) { const d = 2 - min(3.2, max(0, (sol - y) / MONTEE * 4)) + .7; pied = { x: x + sx * d, z: q + sz * d }; if (sol < .3 && !Monde.boite || solide(pied.x, sol + 1, pied.z)) bon = false; } }
+    }
+    if (!bon || !pied || L.length > b.planches || hypot(pied.x - z.x, pied.z - z.z) > z.r - 3) continue;
+    const c = hypot(pied.x - b.x, pied.z - b.z) + L.length * 1.5; if (c < bs) { bs = c; best = { e, ex: e.x, ez: e.z, ey: e.y, L: L.reverse(), pied, i: -1, t: 0, fin: S.temps + 6 + c / 3 }; }
+  } return best;
+}
+const quitteAssaut = (I, repos) => { I.pass = null; I.but = null; I.passT = S.temps + repos; };
+function suitAssaut(b, dt) { // il pose chaque pièce en marchant sur la précédente
+  const I = b.ia, Q = I.pass, e = Q.e; Q.t += dt; const pose1 = i => { const q = Q.L[i], base = Q.L[i - 1]; if (b.planches < 1 || Monde.constructions.some(o => hypot(o.x - q.x, o.z - q.z) < 1 && abs(o.y - q.y) < .8)) return b.planches > 0; q.base = base && Monde.constructions.includes(base) ? base : null; pieceDe(q, b); return true; };
+  if (!e.vivant || hypot(e.x - Q.ex, e.z - Q.ez) > 6 || e.y < Q.ey - 3 || horsZone(b)) { quitteAssaut(I, 2); return null; }
+  if (Q.i < 0) { if (S.temps > Q.fin) { quitteAssaut(I, 8); return null; } if (!b.sol || hypot(b.x - Q.pied.x, b.z - Q.pied.z) > 1.2) return null; if (!pose1(0)) { quitteAssaut(I, 8); return null; } Q.i = 0; Q.t = 0; }
+  const q = Q.L[Q.i], f = q.a, x = q.x + sin(f) * 2, z = q.z + cos(f) * 2, dx = x - b.x, dz = z - b.z, reste = dx * sin(f) + dz * cos(f), h = q.y + (q.type === 'rampe' ? MONTEE * (1 - max(0, min(4, reste)) / 4) : 0);
+  if (Q.t > 4 || b.y < h - 2.4 || hypot(dx - sin(f) * reste, dz - cos(f) * reste) > 2.2) { quitteAssaut(I, hasard(3, 6)); return null; }
+  if (reste < 2.2 && Q.i + 1 < Q.L.length && !Q.L[Q.i + 1].id && !pose1(Q.i + 1)) { quitteAssaut(I, 8); return null; }
+  if (reste < .3) { if (++Q.i >= Q.L.length) { quitteAssaut(I, 6); I.but = { x: e.x, z: e.z, y: e.y }; I.evite = null; return null; } Q.t = 0; }
+  const n = hypot(dx + sin(f), dz + cos(f)) || 1; return [(dx + sin(f)) / n, (dz + cos(f)) / n];
+}
 // un butin au sol qui l'intéresse
 const butinPermis = (o, b) => S.butins.includes(o) && !b.armes.includes(o.arme) && b.armes.length < MAX_ARMES && !reserve(o, b) && o.y - b.y < 1.5;
 // une cachette proche : un endroit au sol que l'adversaire ne voit pas
@@ -646,7 +677,7 @@ function pense(b, dt) {
     }
     if (choix !== avant) { I.vu = 0; I.vuA = S.temps; } I.cible = choix;
     // tirer un peu, se cacher, ressortir : selon la prudence de chacun
-    if (choix && !I.tour && !I.cache && !I.sape && b.sol && !(I.cacheT > S.temps) && z.nr > 5) {
+    if (choix && !I.tour && !I.pass && !I.cache && !I.sape && b.sol && !(I.cacheT > S.temps) && z.nr > 5) {
       const touche = I.tAgr > 2.4, bas = b.pv + b.bouclier < C.fuite; if (Math.random() < I.sage * (bas ? .9 : touche ? .5 : I.rafale < 0 ? .3 : .06)) { const q = cachette(b, choix); if (q) { I.cache = { ...q, de: choix, fin: S.temps + 5, reste: bas ? hasard(2.5, 4.5) : hasard(.8, 2) }; I.poste = 0; } else I.cacheT = S.temps + 1; }
     }
     if (Math.random() < .12) I.cote *= -1;
@@ -665,7 +696,7 @@ function pense(b, dt) {
     if (!I.but || !I.but.butin) { let bo = null, bd = choix ? 7 : 60; for (const o of S.butins) { const d = hypot(o.x - b.x, o.z - b.z); if (d < bd && o !== I.butinNon && o.t > .8 && butinPermis(o, b) && hypot(o.x - z.x, o.z - z.z) < z.r * .97 && !loin(o.x, o.z)) { bd = d; bo = o; } } if (bo) { I.but = { x: bo.x, z: bo.z, y: bo.y, butin: bo, fin: S.temps + 6 + bd / 4 }; I.poste = 0; } }
     // déloger un tireur de loin qui campe
     if (I.chasse && (!I.chasse.p.vivant || S.temps > I.chasse.fin || (I.chasse.p.tCampe < 1 && !choix) || b.pv + b.bouclier < C.fuite)) I.chasse = null;
-    if (!I.chasse && !I.tour && b.sol && b.pv + b.bouclier >= C.fuite) for (const p of S.persos) {
+    if (!I.chasse && !I.tour && !I.pass && b.sol && b.pv + b.bouclier >= C.fuite) for (const p of S.persos) {
       if (p === b || !p.vivant || (p.humain && S.temps < S.niveau.repit) || horsZone(p)) continue; const d = hypot(p.x - b.x, p.z - b.z), touche = I.tAgr > 0 && I.agresseur === p && d > 26 && ARMES[p.choix].pref >= 26;
       if (d > 110 || !(p.tCampe > S.niveau.campe || touche) || S.persos.filter(o => o !== b && o.vivant && o.ia.chasse && o.ia.chasse.p === p).length >= S.niveau.chasseurs) continue;
       if (Math.random() < (touche ? .4 : .12)) { I.chasse = { p, fin: S.temps + 35, cote: Math.random() < .5 ? 1 : -1 }; I.poste = 0; I.cache = null; I.but = null; break; }
@@ -673,25 +704,30 @@ function pense(b, dt) {
     if (I.chasse && !choix && !(I.but && I.but.chasse && hypot(I.but.x - b.x, I.but.z - b.z) > 3 && S.temps < I.but.fin)) { // il s'approche en biais, pas dans l'axe du tir
       const p = I.chasse.p, d = hypot(b.x - p.x, b.z - p.z), a = Math.atan2(b.x - p.x, b.z - p.z) + I.chasse.cote * (d > 30 ? .55 : .3), r = d > 16 ? d * .7 : 5; I.but = { x: p.x + sin(a) * r, z: p.z + cos(a) * r, y: 0, chasse: true, fin: S.temps + 4 };
     }
+    // bâtir une passerelle jusqu'à celui qui campe en hauteur
+    if (!I.tour && !I.pass && b.sol && b.planches > 3 && !(I.passT > S.temps) && S.temps > TREVE && z.phase < 4 && b.pv + b.bouclier >= C.fuite && Math.random() < S.niveau.assaut) { I.passT = S.temps + 1.5;
+      const e = S.persos.filter(p => p !== b && p.vivant && !p.plane && p.tHaut > S.niveau.campe * .8 && p.y > b.y + 2.5 && !horsZone(p) && hypot(p.x - b.x, p.z - b.z) < 60 && !(p.humain && S.temps < S.niveau.repit) && S.persos.filter(o => o.vivant && o.ia.pass && o.ia.pass.e === p).length < min(2, S.niveau.chasseurs)).sort((m, n) => hypot(m.x - b.x, m.z - b.z) - hypot(n.x - b.x, n.z - b.z))[0];
+      if (e) { I.pass = traceVers(b, e); if (I.pass) { I.sape = I.cache = null; I.poste = 0; } else I.passT = S.temps + 5; } }
+    if (I.pass && I.pass.i < 0) I.but = { ...I.pass.pied, y: 0, chasse: true, fin: S.temps + 2 };
     // casser la construction de celui qui est perché ou barricadé
     if (I.sape && (!Monde.constructions.includes(I.sape.c) || !I.sape.e.vivant || S.temps > I.sape.fin || I.tour || horsZone(b) || (I.tAgr > 2 && I.agresseur !== I.sape.e && I.agresseur && hypot(I.agresseur.x - b.x, I.agresseur.z - b.z) < 14))) { const cassee = !Monde.constructions.includes(I.sape.c); I.sape = null; I.sapeT = S.temps + (cassee ? hasard(.3, 1) : hasard(3, 6)); }
-    if (!I.sape && !I.tour && !b.plane && !I.cache && !(I.sapeT > S.temps) && S.temps > TREVE) { I.sapeT = S.temps + hasard(.8, 1.6); if (Math.random() < C.sape * S.niveau.sape) { I.sape = chercheSape(b); if (I.sape) { I.poste = 0; b.choix = saperAvec(b); } } }
+    if (!I.sape && !I.tour && !I.pass && !b.plane && !I.cache && !(I.sapeT > S.temps) && S.temps > TREVE) { I.sapeT = S.temps + hasard(.8, 1.6); if (Math.random() < C.sape * S.niveau.sape) { I.sape = chercheSape(b); if (I.sape) { I.poste = 0; b.choix = saperAvec(b); } } }
     // coincé contre un pied de champignon : on contourne
     const bouge2 = hypot(b.x - I.ox, b.z - I.oz); I.coince = bouge2 < .35 && !b.plane && !(I.poste > S.temps) && !I.sape && !(I.cache && I.cache.la) && !aTerre(b) ? I.coince + 1 : 0; I.ox = b.x; I.oz = b.z;
     if (I.coince > 2) { I.devie = hasard(.5, 1); I.angle = Math.random() * 6.283; I.coince = 0; I.cache = null; saute(b); if (Math.random() < .3) I.but = null; }
     // bâtir une tour pour prendre de la hauteur
-    if (!I.tour && b.sol && C.tour && b.planches >= 4 && !horsZone(b) && !maisonIci(b.x, b.z, 11) && S.temps > (I.tourPas || 8) && (I.cible || C.etages[1] > 2) && Math.random() < C.tour * (I.cible ? .8 : .12)) {
+    if (!I.tour && !I.pass && b.sol && C.tour && b.planches >= 4 && !horsZone(b) && !maisonIci(b.x, b.z, 11) && S.temps > (I.tourPas || 8) && (I.cible || C.etages[1] > 2) && Math.random() < C.tour * (I.cible ? .8 : .12)) {
       const a = I.cible ? Math.atan2(I.cible.x - b.x, I.cible.z - b.z) : Math.random() * 6.283; I.tourPas = S.temps + 14;
       if (construit(b, a)) I.tour = { p: Monde.constructions[Monde.constructions.length - 1], reste: min((b.planches + 1) >> 1, Math.round(hasard(...C.etages))) - 1, sens: Math.random() < .5 ? 1 : -1, t: 4 };
     }
     // se mettre à l'abri derrière une rampe, puis s'éloigner
-    if (I.cible && !I.tour && b.pv + b.bouclier < C.fuite && !(I.fuite > S.temps)) { I.fuite = S.temps + 9; const a = Math.atan2(I.cible.x - b.x, I.cible.z - b.z); if (b.sol && Math.random() < C.abri * 1.6) construit(b, a); I.devie = 2.4; I.angle = a + PI + hasard(-.5, .5); I.but = null; }
-    else if (I.cible && !I.tour && b.sol && I.tAgr > 0 && b.planches && !(I.garde > S.temps) && Math.random() < C.abri * .25) { I.garde = S.temps + 7; construit(b, Math.atan2(I.cible.x - b.x, I.cible.z - b.z)); I.devie = .7; I.angle = b.a + PI / 2 * I.cote; }
+    if (I.cible && !I.tour && !I.pass && b.pv + b.bouclier < C.fuite && !(I.fuite > S.temps)) { I.fuite = S.temps + 9; const a = Math.atan2(I.cible.x - b.x, I.cible.z - b.z); if (b.sol && Math.random() < C.abri * 1.6) construit(b, a); I.devie = 2.4; I.angle = a + PI + hasard(-.5, .5); I.but = null; }
+    else if (I.cible && !I.tour && !I.pass && b.sol && I.tAgr > 0 && b.planches && !(I.garde > S.temps) && Math.random() < C.abri * .25) { I.garde = S.temps + 7; construit(b, Math.atan2(I.cible.x - b.x, I.cible.z - b.z)); I.devie = .7; I.angle = b.a + PI / 2 * I.cote; }
   }
-  let gx = I.but ? I.but.x : z.nx, gz = I.but ? I.but.z : z.nz; const urgent = horsZone(b) || (!z.attente && hypot(b.x - z.x, b.z - z.z) > z.r - 5 && hypot(b.x - z.nx, b.z - z.nz) > z.nr * .95) || (C.anticipe && z.attente && z.t < 14 && z.phase < ZONES.length && hypot(b.x - z.nx, b.z - z.nz) > z.nr * .9); if (urgent) { I.cache = I.sape = I.chasse = null; I.poste = 0; if (!I.but || hypot(I.but.x - z.nx, I.but.z - z.nz) > max(z.nr, 3) * .96) { const ex = b.x - z.nx, ez = b.z - z.nz, n = hypot(ex, ez) || 1, k = min(n, z.nr * (I.gout > .5 ? .85 : .6)) / n; gx = z.nx + ex * k; gz = z.nz + ez * k; } } // rejoindre le cercle par le plus court, sans forcément viser son centre
+  let gx = I.but ? I.but.x : z.nx, gz = I.but ? I.but.z : z.nz; const urgent = horsZone(b) || (!z.attente && hypot(b.x - z.x, b.z - z.z) > z.r - 5 && hypot(b.x - z.nx, b.z - z.nz) > z.nr * .95) || (C.anticipe && z.attente && z.t < 14 && z.phase < ZONES.length && hypot(b.x - z.nx, b.z - z.nz) > z.nr * .9); if (urgent) { I.cache = I.sape = I.chasse = I.pass = null; I.poste = 0; if (!I.but || hypot(I.but.x - z.nx, I.but.z - z.nz) > max(z.nr, 3) * .96) { const ex = b.x - z.nx, ez = b.z - z.nz, n = hypot(ex, ez) || 1, k = min(n, z.nr * (I.gout > .5 ? .85 : .6)) / n; gx = z.nx + ex * k; gz = z.nz + ez * k; } } // rejoindre le cercle par le plus court, sans forcément viser son centre
   const K = I.cache; if (K) { gx = K.x; gz = K.z; if (!K.la && hypot(K.x - b.x, K.z - b.z) < 1.3) { K.la = true; K.fin = S.temps + K.reste; }
     if (S.temps > K.fin || I.tour || b.plane || !K.de.vivant) { I.cache = null; I.cacheT = S.temps + hasard(2.5, 5.5) * (1.5 - I.sage); // il ressort sur le côté, là où on ne l'attend pas
-      if (K.de.vivant && !I.tour) { const a = Math.atan2(b.x - K.de.x, b.z - K.de.z) + I.cote * hasard(.5, 1.2), r = min(22, max(8, hypot(b.x - K.de.x, b.z - K.de.z) * .85)), x = K.de.x + sin(a) * r, q = K.de.z + cos(a) * r; if (b.pv + b.bouclier >= C.fuite && hypot(x - z.nx, q - z.nz) < z.nr * .95 && (!Monde.boite || max(abs(x), abs(q)) < Monde.boite - 4)) I.but = { x, z: q, y: 0 }; else I.but = null; } } }
+      if (K.de.vivant && !I.tour && !I.pass) { const a = Math.atan2(b.x - K.de.x, b.z - K.de.z) + I.cote * hasard(.5, 1.2), r = min(22, max(8, hypot(b.x - K.de.x, b.z - K.de.z) * .85)), x = K.de.x + sin(a) * r, q = K.de.z + cos(a) * r; if (b.pv + b.bouclier >= C.fuite && hypot(x - z.nx, q - z.nz) < z.nr * .95 && (!Monde.boite || max(abs(x), abs(q)) < Monde.boite - 4)) I.but = { x, z: q, y: 0 }; else I.but = null; } } }
   // passer par la porte pour entrer ou sortir d'une maison
   const ici = maisonIci(b.x, b.z, MUR + .2), la = maisonIci(gx, gz), m = ici !== la ? (la || ici) : null;
   if (m && b.y < m.y + 3) { const bon = dansPorte(m, b.x, b.z, .12); if (!bon || (ici && hypot(b.x - m.x, b.z - m.z) < 7)) { const r = ici ? 8 : bon ? 0 : 8.5; gx = m.x + sin(m.porte) * r; gz = m.z + cos(m.porte) * r; } }
@@ -704,7 +740,7 @@ function pense(b, dt) {
     const sx = b.x < 0 ? -1 : 1, sz = b.z < 0 ? -1 : 1, tx = gx < 0 ? -1 : 1, tz = gz < 0 ? -1 : 1;
     if (sx !== tx) { const ok = abs(b.z - sz * Monde.boite / 2) < 9; gz = sz * Monde.boite / 2; gx = ok ? tx * 4 : sx * 6; } else if (sz !== tz) { const ok = abs(b.x - sx * Monde.boite / 2) < 9; gx = sx * Monde.boite / 2; gz = ok ? tz * 4 : sz * 6; }
   }
-  let dx = gx - b.x, dz = gz - b.z, d = hypot(dx, dz) || 1; dx /= d; dz /= d; if (d < (I.but && I.but.butin && !I.cache ? .3 : 1.2) || (I.poste > S.temps && !I.cible && !I.cache && !I.tour)) dx = dz = 0;
+  let dx = gx - b.x, dz = gz - b.z, d = hypot(dx, dz) || 1; dx /= d; dz /= d; if (d < (I.but && !I.cache && (I.but.butin || I.pass) ? .3 : 1.2) || (I.poste > S.temps && !I.cible && !I.cache && !I.tour && !I.pass)) dx = dz = 0;
   const Q = !urgent && !ici ? I.sape : null, c = Q ? null : I.cible, garde2 = I.poste > S.temps && !c;
   if (Q) { // il vise le poteau ou la planche, à bonne distance, en se décalant
     Q.t += dt; const w = ARMES[b.choix], ex = Q.x - b.x, ey = Q.y - b.y - 1.2, ez = Q.z - b.z, e = hypot(ex, ez) || 1, loinDe2 = min(w.portee * .8, w.splash ? 17 : 20), k = e > loinDe2 ? 1 : e < (w.splash ? 8 : 5) ? -.8 : 0;
@@ -715,14 +751,14 @@ function pense(b, dt) {
   if (c) {
     I.vu += dt; const ex = c.x - b.x, ez = c.z - b.z, e = hypot(ex, ez) || 1, w = ARMES[b.choix];
     b.a += ecart(Math.atan2(ex, ez), b.a) * min(1, dt * 7);
-    if (!urgent && !ici && !I.cache && !(I.but && I.but.butin && hypot(I.but.x - b.x, I.but.z - b.z) < 9)) { const pref = w.pref * C.pref, k = e > pref * 1.2 ? (I.sage > .5 && I.tAgr > 0 ? 0 : 1) : e < pref * .55 ? -.8 : 0; dx = ex / e * k + ez / e * I.cote * .75; dz = ez / e * k - ex / e * I.cote * .75; const n = max(1, hypot(dx, dz)); dx /= n; dz /= n; }
+    if (!urgent && !ici && !I.cache && !I.pass && !(I.but && I.but.butin && hypot(I.but.x - b.x, I.but.z - b.z) < 9)) { const pref = w.pref * C.pref, k = e > pref * 1.2 ? (I.sage > .5 && I.tAgr > 0 ? 0 : 1) : e < pref * .55 ? -.8 : 0; dx = ex / e * k + ez / e * I.cote * .75; dz = ez / e * k - ex / e * I.cote * .75; const n = max(1, hypot(dx, dz)); dx /= n; dz /= n; }
     I.rafale -= dt; if (I.rafale < -S.niveau.pause * C.pause) I.rafale = hasard(.7, 1.4);
     if (I.vu > S.niveau.reaction * C.reaction && I.rafale > 0 && e < w.portee) {
       const t = e / w.vitesse, er = S.niveau.erreur * C.erreur * (.35 + e / 26), bx = ex + c.mx * 5 * t + hasard(-er, er) * .5, bz = ez + c.mz * 5 * t + hasard(-er, er) * .5, by = c.y - b.y - .15 + hasard(-er, er) * .22 + (w.chute ? .5 * w.chute * t * t : 0), n = hypot(bx, by, bz); tire(b, bx / n, by / n, bz / n);
     }
-    if (!I.tour && Math.random() < dt * .35) saute(b);
+    if (!I.tour && !I.pass && Math.random() < dt * .35) saute(b);
   } else if (Q) { /* déjà tourné vers la construction */ } else if (dx || dz) b.a += ecart(Math.atan2(dx, dz), b.a) * min(1, dt * 8); else if (garde2) b.a += cos(S.temps * .9 + b.pas) * dt * 1.3; // il surveille autour de lui
-  const tour = I.tour && suitTour(b, dt); if (tour) { [dx, dz] = tour; I.coince = 0; } else if (I.devie > 0) { dx = sin(I.angle); dz = cos(I.angle); }
+  const tour = (I.tour && suitTour(b, dt)) || (I.pass && suitAssaut(b, dt)); if (tour) { [dx, dz] = tour; I.coince = 0; } else if (I.devie > 0) { dx = sin(I.angle); dz = cos(I.angle); }
   if (Monde.boite && !tour && !b.plane && (dx || dz) && !(guide && !(c && !urgent) && !(I.devie > 0))) { // longer les meubles
     I.contour -= dt; const a0 = Math.atan2(dx, dz), l = hypot(dx, dz), bloque = a => solide(b.x + sin(a) * 1.7, b.y + 1, b.z + cos(a) * 1.7);
     if (I.contour > 0 && !bloque(I.angleC)) { dx = sin(I.angleC) * l; dz = cos(I.angleC) * l; }
@@ -1145,5 +1181,5 @@ function dessine(dt, t) {
 }
 entree.apercu = 0; photographie(ORDRE_ARMES.map(a => { const g = new T.Group(), m = new T.Mesh(geoArmes[a], matDouble), b = new T.Box3().setFromBufferAttribute(geoArmes[a].attributes.position), c = b.getCenter(new T.Vector3()), l = b.getSize(new T.Vector3()); m.position.copy(c).negate(); g.add(m); g.rotation.set(.18, PI / 2 + .35, 0, 'XYZ'); return [a, g, max(l.y, l.z) * 2.15 + .25, 0]; }));
 changeCarte(garde.carte); vitrine(true); affNiveau(); $('jouer').disabled = false; $('jouer').textContent = 'Jouer'; if (S.invitation) { accueil('Touche Rejoindre pour entrer dans la partie.'); $('p-saisie').value = S.invitation; } requestAnimationFrame(image);
-window.__jeu = { R, blesse, finPourTous, tire, viseCible, poseArme, laisseArmes, coffrePermis, S, Monde, garde, entree, avance, dessine, nouvellePartie, construit, plan, camera, soleil, rendu, scene, vitrine, changeCarte, choisitCarte, SKINS, ARMES, codeSauvegarde, restaure, boutique, tireCoffres, choc, souleve, bouge, anime, pense, perchoir };
+window.__jeu = { R, blesse, finPourTous, tire, viseCible, poseArme, laisseArmes, coffrePermis, S, Monde, garde, entree, avance, dessine, nouvellePartie, construit, plan, camera, soleil, rendu, scene, vitrine, changeCarte, choisitCarte, SKINS, ARMES, codeSauvegarde, restaure, boutique, tireCoffres, choc, souleve, bouge, anime, pense, perchoir, traceVers, vueLibre };
 }
