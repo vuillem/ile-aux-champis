@@ -2,10 +2,11 @@
 {
 /* ================= réglages faciles à modifier ================= */
 // coffres : secondes avant que les adversaires les ouvrent, distance laissée libre autour du joueur, nombre maximum par adversaire
+// sape : envie de casser les constructions ; campe : secondes avant qu'un tireur de loin immobile soit pris en chasse ; chasseurs : combien viennent le déloger
 const NIVEAUX = {
-  facile: { bots: 7, erreur: 3.4, degats: .3, reaction: 1.3, pause: 1.8, surJoueur: 1, repit: 32, aide: .30, planches: 20, course: .84, coffres: { attente: 30, garde: 32, max: 2 } },
-  normal: { bots: 11, erreur: 2.3, degats: .36, reaction: .9, pause: 1.2, surJoueur: 2, repit: 24, aide: .20, planches: 14, course: .95, coffres: { attente: 18, garde: 22, max: 4 } },
-  costaud: { bots: 15, erreur: 1.4, degats: .42, reaction: .6, pause: .9, surJoueur: 2, repit: 22, aide: .12, planches: 12, course: 1.03, coffres: { attente: 12, garde: 17, max: 5 } } };
+  facile: { bots: 7, erreur: 3.4, degats: .3, reaction: 1.3, pause: 1.8, surJoueur: 1, repit: 32, aide: .30, planches: 20, course: .84, sape: .4, campe: 16, chasseurs: 1, coffres: { attente: 30, garde: 32, max: 2 } },
+  normal: { bots: 11, erreur: 2.3, degats: .36, reaction: .9, pause: 1.2, surJoueur: 2, repit: 24, aide: .20, planches: 14, course: .95, sape: .7, campe: 10, chasseurs: 2, coffres: { attente: 18, garde: 22, max: 4 } },
+  costaud: { bots: 15, erreur: 1.4, degats: .42, reaction: .6, pause: .9, surJoueur: 2, repit: 22, aide: .12, planches: 12, course: 1.03, sape: 1, campe: 7, chasseurs: 3, coffres: { attente: 12, garde: 17, max: 5 } } };
 // cadence : temps de rechargement, en secondes entre deux tirs.
 // allure : vitesse de déplacement avec l'arme en main (1 par défaut). Grosse et puissante, elle ralentit ; légère, elle accélère.
 const ARMES = {
@@ -29,11 +30,11 @@ const PRIX_ARMES = { ventouses: 80, confettis: 120, spores: 120, glace: 150, res
 // Caractères des adversaires. tour : envie de bâtir ; etages : hauteur visée ; fuite : vie sous laquelle il se met à l'abri.
 // prudence : envie de tirer depuis une cachette ; evite : chance de contourner un adversaire au lieu de l'affronter ; bord : chance de se placer en limite de zone.
 const CARACTERES = {
-  debutant: { nom: 'débutant', erreur: 1.6, reaction: 1.6, pause: 1.4, tour: 0, abri: 0, fuite: 20, pref: 1, prudence: .2, evite: .3, bord: .35, planches: 0 },
-  fonceur: { nom: 'fonceur', erreur: 1.05, reaction: .8, pause: .6, tour: 0, abri: 0, fuite: 0, pref: .5, prudence: .08, evite: 0, bord: .15, planches: 5, arme: ['spores', 'ressort', 'confettis'] },
-  batisseur: { nom: 'bâtisseur', erreur: 1, reaction: 1, pause: 1, tour: .3, etages: [2, 5], abri: .25, fuite: 35, pref: 1.2, prudence: .5, evite: .3, bord: .4, planches: 24 },
-  tireur: { nom: 'tireur de loin', erreur: .65, reaction: 1.1, pause: 1.1, tour: .16, etages: [2, 3], abri: .1, fuite: 40, pref: 1.7, prudence: .65, evite: .25, bord: .75, planches: 14, arme: ['arc', 'ventouses'] },
-  stratege: { nom: 'stratège', erreur: .75, reaction: .75, pause: .8, tour: .12, etages: [1, 3], abri: .5, fuite: 55, pref: 1, prudence: .85, evite: .4, bord: .55, planches: 18, anticipe: true } };
+  debutant: { nom: 'débutant', erreur: 1.6, reaction: 1.6, pause: 1.4, tour: 0, abri: 0, fuite: 20, pref: 1, prudence: .2, evite: .3, bord: .35, sape: .4, planches: 0 },
+  fonceur: { nom: 'fonceur', erreur: 1.05, reaction: .8, pause: .6, tour: 0, abri: 0, fuite: 0, pref: .5, prudence: .08, evite: 0, bord: .15, sape: .9, planches: 5, arme: ['spores', 'ressort', 'confettis'] },
+  batisseur: { nom: 'bâtisseur', erreur: 1, reaction: 1, pause: 1, tour: .3, etages: [2, 5], abri: .25, fuite: 35, pref: 1.2, prudence: .5, evite: .3, bord: .4, sape: .5, planches: 24 },
+  tireur: { nom: 'tireur de loin', erreur: .65, reaction: 1.1, pause: 1.1, tour: .16, etages: [2, 3], abri: .1, fuite: 40, pref: 1.7, prudence: .65, evite: .25, bord: .75, sape: .6, planches: 14, arme: ['arc', 'ventouses'] },
+  stratege: { nom: 'stratège', erreur: .75, reaction: .75, pause: .8, tour: .12, etages: [1, 3], abri: .5, fuite: 55, pref: 1, prudence: .85, evite: .4, bord: .55, sape: .9, planches: 18, anticipe: true } };
 const MELANGE = { facile: ['debutant', 'batisseur', 'debutant', 'fonceur', 'debutant', 'tireur', 'batisseur'], normal: ['batisseur', 'debutant', 'fonceur', 'stratege', 'tireur', 'debutant', 'batisseur', 'fonceur', 'debutant', 'stratege', 'tireur'], costaud: ['stratege', 'batisseur', 'tireur', 'fonceur', 'stratege', 'batisseur', 'debutant', 'fonceur', 'tireur', 'stratege', 'batisseur', 'fonceur', 'stratege', 'debutant', 'tireur'] };
 const ZONES = [ // attente, durée du rétrécissement, nouveau rayon, dégâts par seconde
   [50, 32, 68, 2], [28, 25, 40, 3], [22, 20, 20, 5], [15, 18, 8, 7], [12, 15, 0, 9]];
@@ -45,9 +46,10 @@ const NOMS = ['Pistache', 'Biscuit', 'Noisette', 'Tornade', 'Caramel', 'Bouton',
 /* =============================================================== */
 
 const $ = id => document.getElementById(id), { sin, cos, hypot, min, max, abs, PI } = Math, hasard = (a, b) => a + Math.random() * (b - a);
-const garde = { niveau: 'facile', victoires: 0, parties: 0, son: true, carte: 'ile', skin: 0, pieces: 0, skins: [], armes: [], arme: null };
+const garde = { niveau: 'facile', victoires: 0, parties: 0, son: true, carte: 'ile', skin: 0, pieces: 0, skins: [], armes: [], arme: null, pseudo: '' };
+const propre = v => String(v || '').normalize('NFC').replace(/[^\p{L}\p{N} '-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 12).trim(); // pseudo : lettres, chiffres, espace, tiret, apostrophe
 try { Object.assign(garde, JSON.parse(localStorage.getItem('champis') || '{}')); } catch (e) {}
-if (!NIVEAUX[garde.niveau]) garde.niveau = 'facile'; if (!CARTES[garde.carte]) garde.carte = 'ile'; for (const k of ['skins', 'armes']) if (!Array.isArray(garde[k])) garde[k] = []; if (!(garde.pieces >= 0)) garde.pieces = 0;
+garde.pseudo = propre(garde.pseudo); if (!NIVEAUX[garde.niveau]) garde.niveau = 'facile'; if (!CARTES[garde.carte]) garde.carte = 'ile'; for (const k of ['skins', 'armes']) if (!Array.isArray(garde[k])) garde[k] = []; if (!(garde.pieces >= 0)) garde.pieces = 0;
 const possede = i => !SKINS[i].prix || garde.skins.includes(SKINS[i].nom); if (!SKINS[garde.skin] || !possede(garde.skin)) garde.skin = 0; if (!garde.armes.includes(garde.arme)) garde.arme = null;
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
 const sauve = () => { try { localStorage.setItem('champis', JSON.stringify(garde)); } catch (e) {} };
@@ -221,7 +223,7 @@ function nouvellePartie() {
   S.course = Monde.type === 'course';
   const J = R.actif ? joueurs() : [{ nom: 'Toi', skin: garde.skin, arme: garde.arme, lien: null }], h = J.length, prises = J.map(j => j.skin);
   const skins = SKINS.map((_, i) => i).filter(i => !prises.includes(i)).sort(() => Math.random() - .5);
-  const n = S.niveau.bots + 1, debut = Math.random() * 6.283, noms = NOMS.slice().sort(() => Math.random() - .5);
+  const n = S.niveau.bots + 1, debut = Math.random() * 6.283, noms = NOMS.filter(n => !J.some(j => j.nom.toLowerCase() === n.toLowerCase()) && n.toLowerCase() !== garde.pseudo.toLowerCase()).sort(() => Math.random() - .5);
   // les joueurs partent loin les uns des autres ; dans la course, au milieu de la ligne
   const places = J.map((_, i) => Math.round(i * n / h)), rangs = [n >> 1, (n >> 1) + 1, (n >> 1) - 1].slice(0, h); for (let i = 0; i < n; i++) { if (!places.includes(i)) places.push(i); if (!rangs.includes(i)) rangs.push(i); }
   for (let i = 0; i < n; i++) {
@@ -444,7 +446,7 @@ function lance(p, arme, ox, oy, oz, dx, dy, dz, but, n, visuel) { // visuel : ti
     const e = w.ecart, m = new T.Mesh(arme === 'tartes' ? geoTarte : arme === 'ballons' ? geoBallon : arme === 'ressort' ? geoGant : arme === 'abeilles' ? geoAbeille : arme === 'ventouses' ? geoVentouse : arme === 'etoiles' ? geoEtoile : arme === 'lunette' ? geoBouchon : arme === 'vent' ? geoVent : PETITE, mat), t = { m, par: p, w, vie: w.meche || 0, but, x: ox, y: oy, z: oz, arme, visuel, n, vx: (dx + hasard(-e, e)) * w.vitesse, vy: (dy + hasard(-e, e)) * w.vitesse, vz: (dz + hasard(-e, e)) * w.vitesse, d: 0 };
     m.scale.setScalar(w.taille); if (arme === 'arc') { m.scale.set(.12, .12, 1.1); m.lookAt(t.vx, t.vy, t.vz); } else if (['ressort', 'ventouses', 'abeilles', 'lunette', 'vent', 'etoiles'].includes(arme)) m.lookAt(t.vx, t.vy, t.vz); else if (arme === 'confettis') { m.material = matConfettis[Math.random() * 4 | 0]; } m.position.set(ox, oy, oz); scene.add(m); S.tirs.push(t);
   }
-  p.recul = .12; Sons.joue(arme, p.moi ? 1 : attenue(p) * .6);
+  p.recul = .12; p.tTir = S.temps; Sons.joue(arme, p.moi ? 1 : attenue(p) * .6);
 }
 function frappe(p, par, arme, vx, vz) { // un tir direct touche quelqu'un
   const w = ARMES[arme]; blesse(p, w.degats, par); if (!p.vivant) return;
@@ -591,6 +593,28 @@ function eviteChute(b, dx, dz) {
   for (let k = 1; k < 7; k++) for (const s of [1, -1]) { const a = a0 + s * k * .5 * I.cote; if (vide(a) <= CHUTE_SURE) return [sin(a) * l, cos(a) * l]; }
   return [0, 0];
 }
+// sur quelle construction quelqu'un est-il perché ? (à plus de 2 m du sol)
+function perchoir(e) { let m = null, mh = -1e9; for (const c of Monde.constructions) { const h = dessusConstruction(c, e.x, e.z); if (h !== null && e.y > h - .5 && e.y < h + 2.6 && h - hauteur(e.x, e.z) > 2.2 && h > mh) { mh = h; m = c; } } return m; }
+// où tirer pour le faire descendre : le poteau le plus bas qu'on voit, sinon une planche
+function pointFaible(b, c) {
+  const L = []; for (; c && L.length < 14 && Monde.constructions.includes(c); c = c.base) if (c.par !== b) L.unshift(c); const oy = b.y + 1.2;
+  for (const q of L) { const p = q.poteau; if (!p || p.pv <= 0) continue; const y = max(p.bas + .3, min(p.haut - .4, oy)); if (traitLibre(b.x, oy, b.z, q.x, y, q.z)) return { c: q, x: q.x, y, z: q.z }; }
+  for (const q of L) { const y = q.y + (q.type === 'rampe' ? MONTEE / 2 : 0); if (traitLibre(b.x, oy, b.z, q.x, y - .3, q.z)) return { c: q, x: q.x, y, z: q.z }; } return null;
+}
+const saperAvec = b => { const f = a => { const w = ARMES[a]; return w.portee < 12 ? 0 : w.splash ? 200 / w.cadence : w.degats * (w.plombs || 1) / w.cadence; }; return b.armes.slice().sort((m, n) => f(n) - f(m))[0]; };
+function chercheSape(b) { // quelqu'un de perché, ou caché juste derrière une planche
+  const I = b.ia; let best = null, bd = 36;
+  for (const e of S.persos) {
+    if (e === b || !e.vivant || e.plane || (e.humain && S.temps < S.niveau.repit)) continue; const d = hypot(e.x - b.x, e.z - b.z); if (d >= bd) continue;
+    if (S.persos.filter(o => o !== b && o.vivant && o.ia.sape && o.ia.sape.e === e).length >= (e.humain ? S.niveau.surJoueur : 2)) continue;
+    let c = perchoir(e); if (!c && d < 22 && vueLibre(b, e)) c = plancheEntre(b.x, b.y + 1.4, b.z, e.x, e.y + 1.3, e.z, b); if (!c || c.par === b) continue;
+    const p = pointFaible(b, c); if (p) { bd = d; best = { ...p, e }; }
+  } if (best) { best.t = 0; best.fin = S.temps + hasard(6, 10); best.fois = I.sape && I.sape.e === best.e ? I.sape.fois : 0; } return best;
+}
+// un tireur de loin qui ne bouge plus : arc ou lunette en main, il a tiré depuis peu
+function suitCampeur(p, dt) { if (!p.ancre || p.plane || hypot(p.x - p.ancre[0], p.z - p.ancre[1]) > 7) { p.ancre = [p.x, p.z]; p.tCampe = 0; } else if (ARMES[p.choix].pref >= 26 && S.temps - (p.tTir || -99) < 15) p.tCampe += dt; else p.tCampe = max(0, p.tCampe - dt); }
+// un butin au sol qui l'intéresse
+const butinPermis = (o, b) => S.butins.includes(o) && !b.armes.includes(o.arme) && b.armes.length < MAX_ARMES && !reserve(o, b) && o.y - b.y < 1.5;
 // une cachette proche : un endroit au sol que l'adversaire ne voit pas
 function cachette(b, e) {
   const z = S.zone; let best = null, bs = 1e9; const a0 = Math.random() * 6.283;
@@ -612,17 +636,17 @@ function pense(b, dt) {
   if (I.t <= 0) {
     I.t = hasard(.22, .42); const avant = I.cible; let score = 1e9, choix = null;
     for (const p of S.persos) {
-      if (p === b || !p.vivant || p.plane || S.temps < TREVE || (I.evite === p && I.eviteT > S.temps && !(I.tAgr > 0 && I.agresseur === p))) continue; let d = hypot(p.x - b.x, p.y - b.y, p.z - b.z); if (d > 28) continue;
+      if (p === b || !p.vivant || p.plane || S.temps < TREVE || (I.evite === p && (!I.chasse || I.chasse.p !== p) && I.eviteT > S.temps && !(I.tAgr > 0 && I.agresseur === p))) continue; let d = hypot(p.x - b.x, p.y - b.y, p.z - b.z); if (d > 28) continue;
       if (p.humain) { if (S.temps < S.niveau.repit) continue; if (avant !== p && S.persos.filter(o => o.vivant && o.ia.cible === p).length >= S.niveau.surJoueur && I.agresseur !== p) continue; }
       if (I.tAgr > 0 && I.agresseur === p) d -= 12; if (p === avant) d -= 5; if (d < score && vueLibre(b, p)) { if (!plancheEntre(b.x, b.y + 1.4, b.z, p.x, p.y + 1.3, p.z, b)) { if (p === avant) I.vuA = S.temps; } else if (p !== avant || S.temps - (I.vuA || 0) > 2.5) continue; score = d; choix = p; } // caché derrière une planche : oublié après 2,5 s
     }
-    if (choix && choix !== avant && !(I.tAgr > 0 && I.agresseur === choix) && hypot(choix.x - b.x, choix.z - b.z) > 9 && z.nr > 12) { // un adversaire en vue : l'affronter, ou passer au large ?
+    if (choix && choix !== avant && !(I.chasse && I.chasse.p === choix) && !(I.tAgr > 0 && I.agresseur === choix) && hypot(choix.x - b.x, choix.z - b.z) > 9 && z.nr > 12) { // un adversaire en vue : l'affronter, ou passer au large ?
       const faible = b.pv + b.bouclier < choix.pv + choix.bouclier - 25, occupe = !!choix.ia.cible && choix.ia.cible !== b;
       if (Math.random() < C.evite * (faible ? 1.8 : 1) * (occupe ? .5 : 1)) { const e = Math.atan2(b.x - choix.x, b.z - choix.z) + hasard(-.9, .9); I.evite = choix; I.eviteT = S.temps + hasard(5, 9); const x = b.x + sin(e) * 16, q = b.z + cos(e) * 16; I.but = hypot(x - z.nx, q - z.nz) < z.nr * .95 && (!Monde.boite || max(abs(x), abs(q)) < Monde.boite - 4) ? { x, z: q, y: 0 } : flane(b); choix = avant && avant.vivant && avant !== choix ? avant : null; }
     }
     if (choix !== avant) { I.vu = 0; I.vuA = S.temps; } I.cible = choix;
     // tirer un peu, se cacher, ressortir : selon la prudence de chacun
-    if (choix && !I.tour && !I.cache && b.sol && !(I.cacheT > S.temps) && z.nr > 5) {
+    if (choix && !I.tour && !I.cache && !I.sape && b.sol && !(I.cacheT > S.temps) && z.nr > 5) {
       const touche = I.tAgr > 2.4, bas = b.pv + b.bouclier < C.fuite; if (Math.random() < I.sage * (bas ? .9 : touche ? .5 : I.rafale < 0 ? .3 : .06)) { const q = cachette(b, choix); if (q) { I.cache = { ...q, de: choix, fin: S.temps + 5, reste: bas ? hasard(2.5, 4.5) : hasard(.8, 2) }; I.poste = 0; } else I.cacheT = S.temps + 1; }
     }
     if (Math.random() < .12) I.cote *= -1;
@@ -632,12 +656,28 @@ function pense(b, dt) {
     const loin = (x, z2) => hypot(x - z.nx, z2 - z.nz) > max(z.nr, 3) * .96;
     if (I.but && !I.but.g && !I.cible && hypot(I.but.x - b.x, I.but.z - b.z) < 2 && !loin(I.but.x, I.but.z) && b.sol && !(I.poste > S.temps) && z.phase < 4 && Math.random() < .25 + I.sage * .6) I.poste = S.temps + hasard(1, 2 + I.sage * 4); // arrivé : il monte la garde un moment
    
-    if (!I.but || I.but.ouvert || (I.but.g && !coffrePermis(I.but, b)) || hypot(I.but.x - b.x, I.but.z - b.z) < 2 || loin(I.but.x, I.but.z)) {
+    if (!I.but || I.but.ouvert || (I.but.g && !coffrePermis(I.but, b)) || (!I.but.butin && hypot(I.but.x - b.x, I.but.z - b.z) < 2) || (!I.but.chasse && loin(I.but.x, I.but.z))) {
       let best = null, bd = 55; if (z.phase < 3) for (const c of S.coffres) { const d = hypot(c.x - b.x, c.z - b.z) + abs(c.y - b.y) * 3; if (!c.ouvert && coffrePermis(c, b) && c.y - b.y < (Monde.boite ? 2 : 99) && d < bd && !loin(c.x, c.z)) { bd = d; best = c; } }
       I.but = best || flane(b);
     }
+    // une arme laissée au sol par un éliminé
+    if (I.but && I.but.butin && (!butinPermis(I.but.butin, b) || S.temps > I.but.fin)) { if (S.temps > I.but.fin) I.butinNon = I.but.butin; I.but = null; }
+    if (!I.but || !I.but.butin) { let bo = null, bd = choix ? 7 : 60; for (const o of S.butins) { const d = hypot(o.x - b.x, o.z - b.z); if (d < bd && o !== I.butinNon && o.t > .8 && butinPermis(o, b) && hypot(o.x - z.x, o.z - z.z) < z.r * .97 && !loin(o.x, o.z)) { bd = d; bo = o; } } if (bo) { I.but = { x: bo.x, z: bo.z, y: bo.y, butin: bo, fin: S.temps + 6 + bd / 4 }; I.poste = 0; } }
+    // déloger un tireur de loin qui campe
+    if (I.chasse && (!I.chasse.p.vivant || S.temps > I.chasse.fin || (I.chasse.p.tCampe < 1 && !choix) || b.pv + b.bouclier < C.fuite)) I.chasse = null;
+    if (!I.chasse && !I.tour && b.sol && b.pv + b.bouclier >= C.fuite) for (const p of S.persos) {
+      if (p === b || !p.vivant || (p.humain && S.temps < S.niveau.repit) || horsZone(p)) continue; const d = hypot(p.x - b.x, p.z - b.z), touche = I.tAgr > 0 && I.agresseur === p && d > 26 && ARMES[p.choix].pref >= 26;
+      if (d > 110 || !(p.tCampe > S.niveau.campe || touche) || S.persos.filter(o => o !== b && o.vivant && o.ia.chasse && o.ia.chasse.p === p).length >= S.niveau.chasseurs) continue;
+      if (Math.random() < (touche ? .4 : .12)) { I.chasse = { p, fin: S.temps + 35, cote: Math.random() < .5 ? 1 : -1 }; I.poste = 0; I.cache = null; I.but = null; break; }
+    }
+    if (I.chasse && !choix && !(I.but && I.but.chasse && hypot(I.but.x - b.x, I.but.z - b.z) > 3 && S.temps < I.but.fin)) { // il s'approche en biais, pas dans l'axe du tir
+      const p = I.chasse.p, d = hypot(b.x - p.x, b.z - p.z), a = Math.atan2(b.x - p.x, b.z - p.z) + I.chasse.cote * (d > 30 ? .55 : .3), r = d > 16 ? d * .7 : 5; I.but = { x: p.x + sin(a) * r, z: p.z + cos(a) * r, y: 0, chasse: true, fin: S.temps + 4 };
+    }
+    // casser la construction de celui qui est perché ou barricadé
+    if (I.sape && (!Monde.constructions.includes(I.sape.c) || !I.sape.e.vivant || S.temps > I.sape.fin || I.tour || horsZone(b) || (I.tAgr > 2 && I.agresseur !== I.sape.e && I.agresseur && hypot(I.agresseur.x - b.x, I.agresseur.z - b.z) < 14))) { const cassee = !Monde.constructions.includes(I.sape.c); I.sape = null; I.sapeT = S.temps + (cassee ? hasard(.3, 1) : hasard(3, 6)); }
+    if (!I.sape && !I.tour && !b.plane && !I.cache && !(I.sapeT > S.temps) && S.temps > TREVE) { I.sapeT = S.temps + hasard(.8, 1.6); if (Math.random() < C.sape * S.niveau.sape) { I.sape = chercheSape(b); if (I.sape) { I.poste = 0; b.choix = saperAvec(b); } } }
     // coincé contre un pied de champignon : on contourne
-    const bouge2 = hypot(b.x - I.ox, b.z - I.oz); I.coince = bouge2 < .35 && !b.plane && !(I.poste > S.temps) && !(I.cache && I.cache.la) && !aTerre(b) ? I.coince + 1 : 0; I.ox = b.x; I.oz = b.z;
+    const bouge2 = hypot(b.x - I.ox, b.z - I.oz); I.coince = bouge2 < .35 && !b.plane && !(I.poste > S.temps) && !I.sape && !(I.cache && I.cache.la) && !aTerre(b) ? I.coince + 1 : 0; I.ox = b.x; I.oz = b.z;
     if (I.coince > 2) { I.devie = hasard(.5, 1); I.angle = Math.random() * 6.283; I.coince = 0; I.cache = null; saute(b); if (Math.random() < .3) I.but = null; }
     // bâtir une tour pour prendre de la hauteur
     if (!I.tour && b.sol && C.tour && b.planches >= 4 && !horsZone(b) && !maisonIci(b.x, b.z, 11) && S.temps > (I.tourPas || 8) && (I.cible || C.etages[1] > 2) && Math.random() < C.tour * (I.cible ? .8 : .12)) {
@@ -648,7 +688,7 @@ function pense(b, dt) {
     if (I.cible && !I.tour && b.pv + b.bouclier < C.fuite && !(I.fuite > S.temps)) { I.fuite = S.temps + 9; const a = Math.atan2(I.cible.x - b.x, I.cible.z - b.z); if (b.sol && Math.random() < C.abri * 1.6) construit(b, a); I.devie = 2.4; I.angle = a + PI + hasard(-.5, .5); I.but = null; }
     else if (I.cible && !I.tour && b.sol && I.tAgr > 0 && b.planches && !(I.garde > S.temps) && Math.random() < C.abri * .25) { I.garde = S.temps + 7; construit(b, Math.atan2(I.cible.x - b.x, I.cible.z - b.z)); I.devie = .7; I.angle = b.a + PI / 2 * I.cote; }
   }
-  let gx = I.but ? I.but.x : z.nx, gz = I.but ? I.but.z : z.nz; const urgent = horsZone(b) || (!z.attente && hypot(b.x - z.x, b.z - z.z) > z.r - 5 && hypot(b.x - z.nx, b.z - z.nz) > z.nr * .95) || (C.anticipe && z.attente && z.t < 14 && z.phase < ZONES.length && hypot(b.x - z.nx, b.z - z.nz) > z.nr * .9); if (urgent) { I.cache = null; I.poste = 0; if (!I.but || hypot(I.but.x - z.nx, I.but.z - z.nz) > max(z.nr, 3) * .96) { const ex = b.x - z.nx, ez = b.z - z.nz, n = hypot(ex, ez) || 1, k = min(n, z.nr * (I.gout > .5 ? .85 : .6)) / n; gx = z.nx + ex * k; gz = z.nz + ez * k; } } // rejoindre le cercle par le plus court, sans forcément viser son centre
+  let gx = I.but ? I.but.x : z.nx, gz = I.but ? I.but.z : z.nz; const urgent = horsZone(b) || (!z.attente && hypot(b.x - z.x, b.z - z.z) > z.r - 5 && hypot(b.x - z.nx, b.z - z.nz) > z.nr * .95) || (C.anticipe && z.attente && z.t < 14 && z.phase < ZONES.length && hypot(b.x - z.nx, b.z - z.nz) > z.nr * .9); if (urgent) { I.cache = I.sape = I.chasse = null; I.poste = 0; if (!I.but || hypot(I.but.x - z.nx, I.but.z - z.nz) > max(z.nr, 3) * .96) { const ex = b.x - z.nx, ez = b.z - z.nz, n = hypot(ex, ez) || 1, k = min(n, z.nr * (I.gout > .5 ? .85 : .6)) / n; gx = z.nx + ex * k; gz = z.nz + ez * k; } } // rejoindre le cercle par le plus court, sans forcément viser son centre
   const K = I.cache; if (K) { gx = K.x; gz = K.z; if (!K.la && hypot(K.x - b.x, K.z - b.z) < 1.3) { K.la = true; K.fin = S.temps + K.reste; }
     if (S.temps > K.fin || I.tour || b.plane || !K.de.vivant) { I.cache = null; I.cacheT = S.temps + hasard(2.5, 5.5) * (1.5 - I.sage); // il ressort sur le côté, là où on ne l'attend pas
       if (K.de.vivant && !I.tour) { const a = Math.atan2(b.x - K.de.x, b.z - K.de.z) + I.cote * hasard(.5, 1.2), r = min(22, max(8, hypot(b.x - K.de.x, b.z - K.de.z) * .85)), x = K.de.x + sin(a) * r, q = K.de.z + cos(a) * r; if (b.pv + b.bouclier >= C.fuite && hypot(x - z.nx, q - z.nz) < z.nr * .95 && (!Monde.boite || max(abs(x), abs(q)) < Monde.boite - 4)) I.but = { x, z: q, y: 0 }; else I.but = null; } } }
@@ -664,18 +704,24 @@ function pense(b, dt) {
     const sx = b.x < 0 ? -1 : 1, sz = b.z < 0 ? -1 : 1, tx = gx < 0 ? -1 : 1, tz = gz < 0 ? -1 : 1;
     if (sx !== tx) { const ok = abs(b.z - sz * Monde.boite / 2) < 9; gz = sz * Monde.boite / 2; gx = ok ? tx * 4 : sx * 6; } else if (sz !== tz) { const ok = abs(b.x - sx * Monde.boite / 2) < 9; gx = sx * Monde.boite / 2; gz = ok ? tz * 4 : sz * 6; }
   }
-  let dx = gx - b.x, dz = gz - b.z, d = hypot(dx, dz) || 1; dx /= d; dz /= d; if (d < 1.2 || (I.poste > S.temps && !I.cible && !I.cache && !I.tour)) dx = dz = 0;
-  const c = I.cible, garde2 = I.poste > S.temps && !c;
+  let dx = gx - b.x, dz = gz - b.z, d = hypot(dx, dz) || 1; dx /= d; dz /= d; if (d < (I.but && I.but.butin && !I.cache ? .3 : 1.2) || (I.poste > S.temps && !I.cible && !I.cache && !I.tour)) dx = dz = 0;
+  const Q = !urgent && !ici ? I.sape : null, c = Q ? null : I.cible, garde2 = I.poste > S.temps && !c;
+  if (Q) { // il vise le poteau ou la planche, à bonne distance, en se décalant
+    Q.t += dt; const w = ARMES[b.choix], ex = Q.x - b.x, ey = Q.y - b.y - 1.2, ez = Q.z - b.z, e = hypot(ex, ez) || 1, loinDe2 = min(w.portee * .8, w.splash ? 17 : 20), k = e > loinDe2 ? 1 : e < (w.splash ? 8 : 5) ? -.8 : 0;
+    b.a += ecart(Math.atan2(ex, ez), b.a) * min(1, dt * 7); if (!guide || k <= 0) { dx = ex / e * k + ez / e * I.cote * .5; dz = ez / e * k - ex / e * I.cote * .5; }
+    I.rafale -= dt; if (I.rafale < -S.niveau.pause * C.pause) I.rafale = hasard(.7, 1.4);
+    if (Q.t > S.niveau.reaction * C.reaction && I.rafale > 0 && e < w.portee && !(w.splash && e < w.splash + 1)) { const t = e / w.vitesse, er = S.niveau.erreur * C.erreur * .012 * e, x = ex + hasard(-er, er), y = ey + hasard(-er, er) + (w.chute ? .5 * w.chute * t * t : 0), q = ez + hasard(-er, er), n = hypot(x, y, q); tire(b, x / n, y / n, q / n); }
+  }
   if (c) {
     I.vu += dt; const ex = c.x - b.x, ez = c.z - b.z, e = hypot(ex, ez) || 1, w = ARMES[b.choix];
     b.a += ecart(Math.atan2(ex, ez), b.a) * min(1, dt * 7);
-    if (!urgent && !ici && !I.cache) { const pref = w.pref * C.pref, k = e > pref * 1.2 ? (I.sage > .5 && I.tAgr > 0 ? 0 : 1) : e < pref * .55 ? -.8 : 0; dx = ex / e * k + ez / e * I.cote * .75; dz = ez / e * k - ex / e * I.cote * .75; const n = max(1, hypot(dx, dz)); dx /= n; dz /= n; }
+    if (!urgent && !ici && !I.cache && !(I.but && I.but.butin && hypot(I.but.x - b.x, I.but.z - b.z) < 9)) { const pref = w.pref * C.pref, k = e > pref * 1.2 ? (I.sage > .5 && I.tAgr > 0 ? 0 : 1) : e < pref * .55 ? -.8 : 0; dx = ex / e * k + ez / e * I.cote * .75; dz = ez / e * k - ex / e * I.cote * .75; const n = max(1, hypot(dx, dz)); dx /= n; dz /= n; }
     I.rafale -= dt; if (I.rafale < -S.niveau.pause * C.pause) I.rafale = hasard(.7, 1.4);
     if (I.vu > S.niveau.reaction * C.reaction && I.rafale > 0 && e < w.portee) {
       const t = e / w.vitesse, er = S.niveau.erreur * C.erreur * (.35 + e / 26), bx = ex + c.mx * 5 * t + hasard(-er, er) * .5, bz = ez + c.mz * 5 * t + hasard(-er, er) * .5, by = c.y - b.y - .15 + hasard(-er, er) * .22 + (w.chute ? .5 * w.chute * t * t : 0), n = hypot(bx, by, bz); tire(b, bx / n, by / n, bz / n);
     }
     if (!I.tour && Math.random() < dt * .35) saute(b);
-  } else if (dx || dz) b.a += ecart(Math.atan2(dx, dz), b.a) * min(1, dt * 8); else if (garde2) b.a += cos(S.temps * .9 + b.pas) * dt * 1.3; // il surveille autour de lui
+  } else if (Q) { /* déjà tourné vers la construction */ } else if (dx || dz) b.a += ecart(Math.atan2(dx, dz), b.a) * min(1, dt * 8); else if (garde2) b.a += cos(S.temps * .9 + b.pas) * dt * 1.3; // il surveille autour de lui
   const tour = I.tour && suitTour(b, dt); if (tour) { [dx, dz] = tour; I.coince = 0; } else if (I.devie > 0) { dx = sin(I.angle); dz = cos(I.angle); }
   if (Monde.boite && !tour && !b.plane && (dx || dz) && !(guide && !(c && !urgent) && !(I.devie > 0))) { // longer les meubles
     I.contour -= dt; const a0 = Math.atan2(dx, dz), l = hypot(dx, dz), bloque = a => solide(b.x + sin(a) * 1.7, b.y + 1, b.z + cos(a) * 1.7);
@@ -768,6 +814,7 @@ function avance(dt) {
       if (!p.distant) bouge(p, dt); if (horsZone(p) && !S.finie && !invite()) { p.brume = (p.brume || 0) + dt; if (p.brume > .5) { p.brume -= .5; blesse(p, ZONES[min(S.zone.phase, 4)][3] * .5, null); } }
     } anime(p, dt);
   }
+  if (!S.course && !invite()) for (const p of S.persos) if (p.vivant) suitCampeur(p, dt);
   bousculade(); if (S.course) majCourse(dt); majTirs(dt); majCoffres(dt); majButins(dt); for (const c of Monde.constructions.slice()) { if (c.chute !== undefined && (c.chute -= dt) <= 0) { detruit(c); continue; } if (c.bascule) { const k = 1 - c.chute / c.bascule; c.g.rotation.x = k * k * .45; c.g.position.y = c.y - k * k * .8; } c.t += dt; const e = min(1, .6 + c.t * 3); c.g.scale.set(e, 1, e); }
   Monde.rebonds.forEach((b, i) => { b.anim = max(0, b.anim - dt * 1.8); const k = sin(b.anim * 18) * b.anim * .35; Monde.maillesRebond[i].scale.set(b.e * (1 + k), 1 - k, b.e * (1 + k)); });
   if (aides < AIDES[Monde.id].length && S.temps > AIDES[Monde.id][aides][0]) { if (garde.parties < 12 && S.moi.vivant) message(AIDES[Monde.id][aides][1], 5); aides++; }
@@ -779,7 +826,7 @@ function placeCamera(dt, t) {
   const p = regarde();
   if (S.etat === 'menu' || !p) {
     if (S.zoom) { S.zoom = 0; camera.fov = champ(); camera.updateProjectionMatrix(); $('lunette').hidden = true; $('hud').classList.remove('zoom'); }
-    const V = Monde.vitrine, a = V.a + .28 + sin(t * .25) * .12, haut = camera.aspect < 1; const d = haut ? 6 : 5.4; camera.position.set(V.x + sin(a) * d, V.y + 1.5, V.z + cos(a) * d); const cote = innerHeight <= 520 && !haut ? 2.4 : 0; camera.lookAt(V.x + cos(a) * cote, V.y + (camera.aspect < .65 ? -.1 : haut ? .7 : cote ? .75 : .22), V.z - sin(a) * cote); centreOmbre(V.x, V.y, V.z);
+    const V = Monde.vitrine, a = V.a + .28 + sin(t * .25) * .12, haut = camera.aspect < 1; const d = haut ? 6 : 5.4; camera.position.set(V.x + sin(a) * d, V.y + 1.5, V.z + cos(a) * d); const cote = innerHeight <= 520 && !haut ? 2.4 : 0; camera.lookAt(V.x + cos(a) * cote, V.y + (camera.aspect < .65 ? -.1 : haut ? .7 : cote ? .75 : 0), V.z - sin(a) * cote); centreOmbre(V.x, V.y, V.z);
     if (Monde.type === 'course') majObstacles(.016, t); if (S.montre) { S.montre.g.rotation.y = V.a; marcheModele(S.montre, t * 2, 0, true, 0, 0, { ...REPOS, t, tete: sin(t * .6) * .3 }); S.montre.torse.scale.y = 1 + sin(t * 2) * .006; } return;
   }
   const dans = maisonIci(p.x, p.z, MUR + .4), maison = dans && p.y < dans.y + HAUT_MUR ? dans : null;
@@ -857,7 +904,7 @@ function gains(p) { // récompense de la partie
   const n = S.persos.length, place = S.place === 1 ? 50 : S.place === 2 ? 30 : S.place === 3 ? 20 : S.place <= n / 2 ? 12 : 6; return Math.round((place + p.score * 5 + p.coffres * 2) * { facile: 1, normal: 1.25, costaud: 1.5 }[S.cle]);
 }
 function ecranFin() {
-  const p = S.moi, g = S.place === 1; S.etat = 'fin'; $('hud').hidden = true; $('fin').hidden = false; $('fin').classList.toggle('gagne', g); $('f-titre').textContent = g ? 'Victoire !' : S.place === 2 ? 'Presque !' : 'Bien joué !';
+  const p = S.moi, g = S.place === 1; S.etat = 'fin'; $('hud').hidden = true; $('fin').hidden = false; $('fin').classList.toggle('gagne', g); $('f-titre').textContent = (g ? 'Victoire' : S.place === 2 ? 'Presque' : 'Bien joué') + (garde.pseudo ? `, ${garde.pseudo} !` : ' !');
   $('f-l-score').textContent = S.course ? 'renvoyés' : 'au dodo'; $('f-place').textContent = g ? (S.course ? 'Tu passes la ligne en premier.' : 'Tu es le dernier champi debout.') : `Tu finis ${S.place}e sur ${S.persos.length}.`; $('f-score').textContent = p.score; $('f-coffres').textContent = p.coffres; $('f-victoires').textContent = garde.victoires; const gagne = gains(p); garde.pieces += gagne; sauve(); $('f-pieces').textContent = `+${gagne} pièces (tu en as ${garde.pieces})`; $('pause').hidden = true; $('rejouer').hidden = invite(); $('f-attente').hidden = !invite(); $('f-classement').hidden = !S.bilan; if (S.bilan) $('f-classement').replaceChildren(...S.bilan.map(([i, place, score]) => { const l = document.createElement('p'), q = S.persos[i]; l.textContent = `${place === 1 ? '1er' : place + 'e'} : ${q.moi ? 'toi' : q.nom} (${score} ${S.course ? 'renvoyé' : 'au dodo'}${S.course && score > 1 ? 's' : ''})`; if (q.moi) l.className = 'moi'; return l; })); lacheTout(); if (document.pointerLockElement) document.exitPointerLock();
 }
 function pause(oui) { if (R.actif) { if (S.etat === 'jeu') { $('pause').hidden = !oui; if (oui) { lacheTout(); if (document.pointerLockElement) document.exitPointerLock(); } } return; } if (oui && S.etat === 'jeu') { S.etat = 'pause'; $('pause').hidden = false; lacheTout(); if (document.pointerLockElement) document.exitPointerLock(); } else if (!oui && S.etat === 'pause') { S.etat = 'jeu'; $('pause').hidden = true; } }
@@ -870,9 +917,9 @@ function remetToit() { if (cacheeAvant) { cacheeAvant.toit.visible = true; cache
 function menu() { nettoie(); S.moi = null; remetToit(); if (Monde.id !== garde.carte) changeCarte(garde.carte); S.etat = 'menu'; mur.visible = fantome.visible = false; $('hud').hidden = $('fin').hidden = $('pause').hidden = true; $('menu').hidden = false; $('annonce').classList.remove('la'); vitrine(true); affNiveau(); }
 /* ---------- à plusieurs ---------- */
 const RYTHME = 1 / 30, CLES_ARMES = Object.keys(ARMES), CLES_CAR = Object.keys(CARACTERES), fini = v => typeof v === 'number' && isFinite(v);
-const nomme = L => { const vus = {}; return L.map(k => { const nom = SKINS[k].nom; vus[nom] = (vus[nom] || 0) + 1; return vus[nom] > 1 ? `${nom} ${vus[nom]}` : nom; }); }; // chacun porte le nom de sa tenue
+const nomme = L => { const vus = {}; return L.map(([pseudo, k]) => { const nom = pseudo || SKINS[k].nom, c = nom.toLowerCase(); vus[c] = (vus[c] || 0) + 1; return vus[c] > 1 ? `${nom} ${vus[c]}` : nom; }); }; // le pseudo choisi, sinon le nom de la tenue
 function joueurs() { // l'hôte d'abord
-  const L = R.liens.filter(l => l.profil), noms = nomme([garde.skin, ...L.map(l => l.profil.skin)]); R.monNom = noms[0];
+  const L = R.liens.filter(l => l.profil), noms = nomme([[garde.pseudo, garde.skin], ...L.map(l => [l.profil.pseudo, l.profil.skin])]); R.monNom = noms[0];
   return [{ nom: 'Toi', skin: garde.skin, arme: garde.arme, lien: null }, ...L.map((l, i) => ({ nom: noms[i + 1], skin: l.profil.skin, arme: l.profil.arme, lien: l }))];
 }
 /* --- lancement : tout le monde prépare la même carte, puis on part ensemble --- */
@@ -933,9 +980,10 @@ const DE_TOUS = { // de l'hôte vers les invités, et des invités vers l'hôte,
   porte(l, i) { const b = Monde.blocs[i]; if (b && b.m && !b.mort) b.touche = R; if (R.hote) R.autres(l, 'porte', i); }
 };
 const VERS_HOTE = {
-  profil(l, version, skin, arme) {
+  pseudo(l, v) { if (l.profil) { l.profil.pseudo = propre(v); if (S.etat === 'menu') diffuseSalon(); } },
+  profil(l, version, skin, arme, pseudo) {
     if (version !== VERSION_JEU) { R.vers(l, 'refus', 'Les appareils n\'ont pas la même version du jeu. Recharge la page sur chacun.'); R.vide(); setTimeout(() => R.perd(l), 800); return; }
-    l.profil = { skin: SKINS[skin] ? skin : 0, arme: ARMES[arme] ? arme : null }; Sons.joue('coffre'); diffuseSalon();
+    l.profil = { skin: SKINS[skin] ? skin : 0, arme: ARMES[arme] ? arme : null, pseudo: propre(pseudo) }; Sons.joue('coffre'); diffuseSalon();
   },
   pret(l) { if (S.prets) S.prets.delete(l); },
   etat(l, d) { const p = l.p; if (!p || !p.vivant || S.etat !== 'jeu' || !fini(d.t)) return; mesureRetard(l, d.t); note(p, d.t, d.m); const arme = d.m && CLES_ARMES[d.m[9]]; if (arme && p.armes.includes(arme) && !(p.figeChoix > S.temps)) p.choix = arme; },
@@ -993,7 +1041,7 @@ function afficheSalon() {
 function retourSalon() { menu(); $('menu').hidden = true; R.complet = false; if (R.hote) diffuseSalon(); else afficheSalon(); }
 function branchePlusieurs(clic) {
   R.recoit = (l, [type, ...e]) => { const f = (Object.hasOwn(DE_TOUS, type) && DE_TOUS[type]) || (Object.hasOwn(R.hote ? VERS_HOTE : VERS_INVITE, type) && (R.hote ? VERS_HOTE : VERS_INVITE)[type]); if (f && (S.etat === 'jeu' || !DE_TOUS[type])) f(l, ...e); };
-  R.arrive = l => { if (!R.hote) { $('p-etat').textContent = 'Connecté !'; R.vers(l, 'profil', VERSION_JEU, garde.skin, garde.arme || ''); } veille(); };
+  R.arrive = l => { if (!R.hote) { $('p-etat').textContent = 'Connecté !'; R.vers(l, 'profil', VERSION_JEU, garde.skin, garde.arme || '', garde.pseudo); } veille(); };
   R.part = l => { if (R.hote) departJoueur(l); else { R.quitte(); accueil('La liaison avec l\'autre appareil est coupée.'); } };
   R.echec = t => accueil(t); R.pret = () => { diffuseSalon(); veille(); };
   setInterval(() => { if (!R.actif || document.hidden) return; R.tous('.'); R.vide(); const t = performance.now(); for (const l of R.liens.slice()) if (l.ouvert && t - l.dernier > 20000) R.perd(l); }, 1000);
@@ -1027,7 +1075,9 @@ function restaure(code) {
   const l = code.trim().split(/[-\s]+/).map(v => parseInt(v, 36)); if (l.length !== 6 || l.some(v => !Number.isSafeInteger(v) || v < 0) || l[0] !== 1 || controle(l.slice(0, 5)) !== l[5]) return false;
   garde.pieces = max(garde.pieces, l[1]); garde.victoires = max(garde.victoires, l[4]); tenuesPayantes.forEach((v, i) => { if (Math.floor(l[2] / 2 ** i) % 2 && !garde.skins.includes(v)) garde.skins.push(v); }); armesPayantes.forEach((v, i) => { if (Math.floor(l[3] / 2 ** i) % 2 && !garde.armes.includes(v)) garde.armes.push(v); }); sauve(); return true;
 }
-function affNiveau() { if (R.hote) diffuseSalon(); $('m-pieces').textContent = garde.pieces; for (const b of document.querySelectorAll('[data-carte]')) b.setAttribute('aria-pressed', b.dataset.carte === garde.carte); for (const b of document.querySelectorAll('[data-niveau]')) b.setAttribute('aria-pressed', b.dataset.niveau === garde.niveau); $('m-victoires').textContent = garde.victoires ? `${garde.victoires} victoire${garde.victoires > 1 ? 's' : ''}` : ''; for (const b of document.querySelectorAll('.son')) b.textContent = garde.son ? 'Son : oui' : 'Son : non'; }
+function ouvrePseudo() { $('pseudo').hidden = false; $('s-pseudo').value = garde.pseudo; $('s-pseudo').focus(); }
+function changePseudo(v) { garde.pseudo = propre(v); sauve(); $('s-pseudo').blur(); $('pseudo').hidden = true; if (R.actif && !R.hote && R.liens[0]) R.vers(R.liens[0], 'pseudo', garde.pseudo); affNiveau(); }
+function affNiveau() { for (const b of document.querySelectorAll('.b-pseudo')) b.textContent = garde.pseudo || 'Mon pseudo'; if (R.hote) diffuseSalon(); $('m-pieces').textContent = garde.pieces; for (const b of document.querySelectorAll('[data-carte]')) b.setAttribute('aria-pressed', b.dataset.carte === garde.carte); for (const b of document.querySelectorAll('[data-niveau]')) b.setAttribute('aria-pressed', b.dataset.niveau === garde.niveau); $('m-victoires').textContent = garde.victoires ? `${garde.victoires} victoire${garde.victoires > 1 ? 's' : ''}` : ''; for (const b of document.querySelectorAll('.son')) b.textContent = garde.son ? 'Son : oui' : 'Son : non'; }
 
 /* ---------- commandes ---------- */
 function lacheTout() { entree.joy = entree.regard = null; entree.jx = entree.jy = 0; entree.tir = entree.saut = false; entree.touches = {}; $('joy').classList.remove('la'); document.querySelectorAll('.appuie').forEach(b => b.classList.remove('appuie')); }
@@ -1068,6 +1118,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 const clic = (id, f) => $(id).addEventListener('click', () => { Sons.demarre(); f(); });
 clic('jouer', nouvellePartie); clic('rejouer', nouvellePartie); branchePlusieurs(clic); clic('b-pause', () => pause(true)); clic('reprendre', () => pause(false)); clic('quitter', () => { if (R.actif) R.quitte(); menu(); }); clic('f-menu', () => { if (!R.actif) menu(); else { if (R.hote) R.tous('retour'); retourSalon(); } }); clic('b-boutique', () => { $('dit').textContent = ''; boutique('tenues'); }); clic('b-ferme', () => { $('boutique').hidden = true; affNiveau(); });
 for (const b of document.querySelectorAll('[data-onglet]')) b.addEventListener('click', () => { $('dit').textContent = ''; boutique(b.dataset.onglet); });
+for (const b of document.querySelectorAll('.b-pseudo')) b.addEventListener('click', () => { Sons.demarre(); ouvrePseudo(); });
+clic('pseudo-ok', () => changePseudo($('s-pseudo').value)); clic('pseudo-non', () => { $('s-pseudo').blur(); $('pseudo').hidden = true; }); $('s-pseudo').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') changePseudo($('s-pseudo').value); });
 clic('copie', () => { const c = codeSauvegarde(); try { navigator.clipboard.writeText(c).then(() => { $('code-dit').textContent = 'Code copié.'; }, () => { $('code-dit').textContent = 'Copie impossible : note le code.'; }); } catch (e) { $('code-dit').textContent = 'Copie impossible : note le code.'; } });
 clic('restaure', () => { const ok = restaure($('code').value); if (ok) { $('code').value = ''; boutique('sauvegarde'); } $('code-dit').textContent = ok ? 'Sauvegarde retrouvée !' : 'Ce code ne marche pas. Vérifie chaque caractère.'; });
 for (const b of document.querySelectorAll('[data-niveau]')) b.addEventListener('click', () => { garde.niveau = b.dataset.niveau; sauve(); affNiveau(); });
@@ -1093,5 +1145,5 @@ function dessine(dt, t) {
 }
 entree.apercu = 0; photographie(ORDRE_ARMES.map(a => { const g = new T.Group(), m = new T.Mesh(geoArmes[a], matDouble), b = new T.Box3().setFromBufferAttribute(geoArmes[a].attributes.position), c = b.getCenter(new T.Vector3()), l = b.getSize(new T.Vector3()); m.position.copy(c).negate(); g.add(m); g.rotation.set(.18, PI / 2 + .35, 0, 'XYZ'); return [a, g, max(l.y, l.z) * 2.15 + .25, 0]; }));
 changeCarte(garde.carte); vitrine(true); affNiveau(); $('jouer').disabled = false; $('jouer').textContent = 'Jouer'; if (S.invitation) { accueil('Touche Rejoindre pour entrer dans la partie.'); $('p-saisie').value = S.invitation; } requestAnimationFrame(image);
-window.__jeu = { R, blesse, finPourTous, tire, viseCible, poseArme, laisseArmes, coffrePermis, S, Monde, garde, entree, avance, dessine, nouvellePartie, construit, plan, camera, soleil, rendu, scene, vitrine, changeCarte, choisitCarte, SKINS, ARMES, codeSauvegarde, restaure, boutique, tireCoffres, choc, souleve, bouge, anime };
+window.__jeu = { R, blesse, finPourTous, tire, viseCible, poseArme, laisseArmes, coffrePermis, S, Monde, garde, entree, avance, dessine, nouvellePartie, construit, plan, camera, soleil, rendu, scene, vitrine, changeCarte, choisitCarte, SKINS, ARMES, codeSauvegarde, restaure, boutique, tireCoffres, choc, souleve, bouge, anime, pense, perchoir };
 }

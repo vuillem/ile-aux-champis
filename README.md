@@ -7,8 +7,8 @@ Petit jeu 3D pour enfants dans un monde de champignons, à jouer dans le navigat
 ## Le jeu
 
 - **Trois cartes** : une bataille sur l'île, une bataille dans une maison géante où l'on est minuscule, et une course d'obstacles tirée au sort parmi 16 épreuves.
-- **Seul** contre 7, 11 ou 15 adversaires gérés par l'ordinateur, de cinq caractères différents (ils se cachent, contournent, bâtissent ou foncent), sur trois niveaux : facile, normal, costaud.
-- **À plusieurs**, chacun pour soi, sur 3 appareils au maximum. Il n'y a ni discussion écrite ni vocale.
+- **Seul** contre 7, 11 ou 15 adversaires gérés par l'ordinateur, de cinq caractères différents (ils se cachent, contournent, bâtissent ou foncent, cassent les constructions, délogent les tireurs embusqués et ramassent les armes au sol), sur trois niveaux : facile, normal, costaud.
+- **À plusieurs**, chacun pour soi, sur 3 appareils au maximum. Il n'y a ni discussion écrite ni vocale. Chacun peut choisir son pseudo (12 lettres au plus), gardé sur son appareil et montré aux autres joueurs de la partie.
 - **Batailles** : fouiller les maisons et les coffres, construire des rampes et des plateformes, rester dans le cercle. Le dernier debout gagne.
 - **Course** : le premier à l'arrivée gagne. Celui qui tombe ou se fait assommer repart au dernier drapeau, joueur comme adversaire.
 - **13 armes-jouets**, dont 3 seulement à la boutique : canon à vent, sceptre à étoiles et lance-bouchon à lunette (garder le doigt sur « tirer » pour zoomer, relâcher pour tirer). Les plus puissantes sont lourdes et longues à recharger, les plus légères font courir plus vite.
