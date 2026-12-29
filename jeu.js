@@ -245,7 +245,7 @@ function prepareEcran() { // tout remettre à zéro à l'écran, au début d'une
   S.temps = 0; S.etat = 'jeu'; S.place = 0; S.finie = 0; S.arrives = []; S.depart = S.course ? 3.2 : 0; S.limite = 0; S.portes = S.course ? 0 : 1; S.gel = false; S.fleche = null; S.cam = undefined; S.zoom = 0;
   for (const b of Monde.blocs) if (b.m && b.porte !== undefined) { b.mort = false; b.touche = null; b.m.visible = true; }
   entree.joy = null; entree.tir = entree.saut = false; aides = 0;
-  $('journal').textContent = ''; $('annonce').classList.remove('la'); $('message').classList.remove('la'); $('menu').hidden = $('fin').hidden = $('pause').hidden = $('plusieurs').hidden = true; $('hud').hidden = false; mur.visible = !S.course; $('hud').classList.toggle('course', S.course); $('hud').classList.remove('spectateur'); $('b-construit').hidden = S.course; S.tIcone = null; vitrine(false);
+  $('journal').textContent = ''; $('annonce').classList.remove('la'); $('message').classList.remove('la'); $('menu').hidden = $('fin').hidden = $('pause').hidden = $('plusieurs').hidden = $('boutique').hidden = $('pseudo').hidden = true; $('hud').hidden = false; mur.visible = !S.course; $('hud').classList.toggle('course', S.course); $('hud').classList.remove('spectateur'); $('b-construit').hidden = S.course; S.tIcone = null; vitrine(false);
   armesHud(); garde.parties++; sauve();
 }
 function finEnPiece() { // dans la maison, la partie finit dans une des 4 pièces, loin des cloisons et là où le sol est dégagé
@@ -980,10 +980,9 @@ const DE_TOUS = { // de l'hôte vers les invités, et des invités vers l'hôte,
   porte(l, i) { const b = Monde.blocs[i]; if (b && b.m && !b.mort) b.touche = R; if (R.hote) R.autres(l, 'porte', i); }
 };
 const VERS_HOTE = {
-  pseudo(l, v) { if (l.profil) { l.profil.pseudo = propre(v); if (S.etat === 'menu') diffuseSalon(); } },
   profil(l, version, skin, arme, pseudo) {
     if (version !== VERSION_JEU) { R.vers(l, 'refus', 'Les appareils n\'ont pas la même version du jeu. Recharge la page sur chacun.'); R.vide(); setTimeout(() => R.perd(l), 800); return; }
-    l.profil = { skin: SKINS[skin] ? skin : 0, arme: ARMES[arme] ? arme : null, pseudo: propre(pseudo) }; Sons.joue('coffre'); diffuseSalon();
+    if (!l.profil) Sons.joue('coffre'); l.profil = { skin: SKINS[skin] ? skin : 0, arme: ARMES[arme] ? arme : null, pseudo: propre(pseudo) }; diffuseSalon();
   },
   pret(l) { if (S.prets) S.prets.delete(l); },
   etat(l, d) { const p = l.p; if (!p || !p.vivant || S.etat !== 'jeu' || !fini(d.t)) return; mesureRetard(l, d.t); note(p, d.t, d.m); const arme = d.m && CLES_ARMES[d.m[9]]; if (arme && p.armes.includes(arme) && !(p.figeChoix > S.temps)) p.choix = arme; },
@@ -1041,7 +1040,7 @@ function afficheSalon() {
 function retourSalon() { menu(); $('menu').hidden = true; R.complet = false; if (R.hote) diffuseSalon(); else afficheSalon(); }
 function branchePlusieurs(clic) {
   R.recoit = (l, [type, ...e]) => { const f = (Object.hasOwn(DE_TOUS, type) && DE_TOUS[type]) || (Object.hasOwn(R.hote ? VERS_HOTE : VERS_INVITE, type) && (R.hote ? VERS_HOTE : VERS_INVITE)[type]); if (f && (S.etat === 'jeu' || !DE_TOUS[type])) f(l, ...e); };
-  R.arrive = l => { if (!R.hote) { $('p-etat').textContent = 'Connecté !'; R.vers(l, 'profil', VERSION_JEU, garde.skin, garde.arme || '', garde.pseudo); } veille(); };
+  R.arrive = l => { if (!R.hote) { $('p-etat').textContent = 'Connecté !'; envoieProfil(); } veille(); };
   R.part = l => { if (R.hote) departJoueur(l); else { R.quitte(); accueil('La liaison avec l\'autre appareil est coupée.'); } };
   R.echec = t => accueil(t); R.pret = () => { diffuseSalon(); veille(); };
   setInterval(() => { if (!R.actif || document.hidden) return; R.tous('.'); R.vide(); const t = performance.now(); for (const l of R.liens.slice()) if (l.ouvert && t - l.dernier > 20000) R.perd(l); }, 1000);
@@ -1060,13 +1059,13 @@ function photographie(liste) { // [clé, objet, distance, hauteur]
 }
 let onglet = 'tenues';
 function boutique(quoi = onglet) {
-  onglet = quoi; if (!vignettes.s0 && quoi === 'tenues') photographie(SKINS.map((k, i) => { const M = creeModele(i); poseModele(M, 'bulles', false); M.arme.visible = false; M.modele.rotation.y = -.35; return k.prix ? ['s' + i, M.modele, 4.4, 1] : null; }).filter(Boolean).concat([['s0', new T.Group(), 4, 1]]));
+  onglet = quoi; if (!vignettes.s0 && quoi === 'tenues') photographie(SKINS.map((k, i) => { const M = creeModele(i); poseModele(M, 'bulles', false); M.arme.visible = false; M.modele.rotation.y = -.35; return ['s' + i, M.modele, 4.4, 1]; }));
   $('boutique').hidden = false; $('b-pieces').textContent = garde.pieces; for (const b of document.querySelectorAll('[data-onglet]')) b.setAttribute('aria-pressed', b.dataset.onglet === quoi);
   $('rayon').hidden = quoi === 'sauvegarde'; $('coffre-fort').hidden = quoi !== 'sauvegarde'; if (quoi === 'sauvegarde') { $('mon-code').textContent = codeSauvegarde(); $('code-dit').textContent = ''; return; }
-  const articles = quoi === 'tenues' ? SKINS.map((k, i) => ({ cle: 's' + i, nom: k.nom, prix: k.prix, a: possede(i), mis: garde.skin === i, achete: () => garde.skins.push(k.nom), met: () => { garde.skin = i; } })).filter(k => k.prix) : ORDRE_ARMES.filter(a => PRIX_ARMES[a]).map(a => ({ cle: a, nom: ARMES[a].nom, poids: poids(a), rythme: rythme(a), exclu: ARMES[a].exclu, prix: PRIX_ARMES[a], a: garde.armes.includes(a), mis: garde.arme === a, achete: () => garde.armes.push(a), met: () => { garde.arme = garde.arme === a ? null : a; } }));
+  const articles = quoi === 'tenues' ? SKINS.map((k, i) => ({ cle: 's' + i, nom: k.nom, prix: k.prix, a: possede(i), mis: garde.skin === i, achete: () => garde.skins.push(k.nom), met: () => { garde.skin = i; } })).filter(k => k.prix || R.actif) : ORDRE_ARMES.filter(a => PRIX_ARMES[a]).map(a => ({ cle: a, nom: ARMES[a].nom, poids: poids(a), rythme: rythme(a), exclu: ARMES[a].exclu, prix: PRIX_ARMES[a], a: garde.armes.includes(a), mis: garde.arme === a, achete: () => garde.armes.push(a), met: () => { garde.arme = garde.arme === a ? null : a; } }));
   $('rayon').replaceChildren(...articles.map(k => {
     const b = document.createElement('button'), im = new Image(), n = document.createElement('span'), i = document.createElement('i'), px = document.createElement('b'); im.src = vignettes[k.cle]; im.alt = ''; n.textContent = k.nom; if (k.poids !== undefined) i.textContent = `${k.poids ? `Arme ${k.poids}` : 'Poids moyen'}, ${k.rythme}`; px.textContent = k.mis ? 'Choisi' : k.a ? 'Prendre' : garde.pieces >= k.prix ? `Acheter : ${k.prix}` : `${k.prix} pièces`; b.className = (k.mis ? 'mis' : k.a ? 'a' : garde.pieces >= k.prix ? 'ok' : 'cher') + (k.exclu ? ' exclu' : ''); b.append(im, n, ...(k.poids !== undefined ? [i] : []), px);
-    b.addEventListener('click', () => { if (!k.a) { if (garde.pieces < k.prix) { $('dit').textContent = `Il te manque ${k.prix - garde.pieces} pièces.`; return; } garde.pieces -= k.prix; k.achete(); k.met(); Sons.joue('coffre'); $('dit').textContent = `${k.nom} est à toi !`; } else { k.met(); $('dit').textContent = ''; } sauve(); vitrine(true); boutique(); }); return b;
+    b.addEventListener('click', () => { if (!k.a) { if (garde.pieces < k.prix) { $('dit').textContent = `Il te manque ${k.prix - garde.pieces} pièces.`; return; } garde.pieces -= k.prix; k.achete(); k.met(); Sons.joue('coffre'); $('dit').textContent = `${k.nom} est à toi !`; } else { k.met(); $('dit').textContent = ''; } sauve(); if (S.etat === 'menu') vitrine(true); envoieProfil(); if (R.hote) diffuseSalon(); boutique(); }); return b;
   }));
 }
 const tenuesPayantes = SKINS.filter(k => k.prix).map(k => k.nom), armesPayantes = ORDRE_ARMES.filter(a => PRIX_ARMES[a]), controle = l => l.reduce((a, v, i) => (a * 31 + v * (i + 7)) % 1291, 17);
@@ -1075,8 +1074,9 @@ function restaure(code) {
   const l = code.trim().split(/[-\s]+/).map(v => parseInt(v, 36)); if (l.length !== 6 || l.some(v => !Number.isSafeInteger(v) || v < 0) || l[0] !== 1 || controle(l.slice(0, 5)) !== l[5]) return false;
   garde.pieces = max(garde.pieces, l[1]); garde.victoires = max(garde.victoires, l[4]); tenuesPayantes.forEach((v, i) => { if (Math.floor(l[2] / 2 ** i) % 2 && !garde.skins.includes(v)) garde.skins.push(v); }); armesPayantes.forEach((v, i) => { if (Math.floor(l[3] / 2 ** i) % 2 && !garde.armes.includes(v)) garde.armes.push(v); }); sauve(); return true;
 }
+const envoieProfil = () => { if (R.actif && !R.hote && R.liens[0]) R.vers(R.liens[0], 'profil', VERSION_JEU, garde.skin, garde.arme || '', garde.pseudo); }; // un invité dit à l'hôte ce qu'il porte
 function ouvrePseudo() { $('pseudo').hidden = false; $('s-pseudo').value = garde.pseudo; $('s-pseudo').focus(); }
-function changePseudo(v) { garde.pseudo = propre(v); sauve(); $('s-pseudo').blur(); $('pseudo').hidden = true; if (R.actif && !R.hote && R.liens[0]) R.vers(R.liens[0], 'pseudo', garde.pseudo); affNiveau(); }
+function changePseudo(v) { garde.pseudo = propre(v); sauve(); $('s-pseudo').blur(); $('pseudo').hidden = true; envoieProfil(); affNiveau(); }
 function affNiveau() { for (const b of document.querySelectorAll('.b-pseudo')) b.textContent = garde.pseudo || 'Mon pseudo'; if (R.hote) diffuseSalon(); $('m-pieces').textContent = garde.pieces; for (const b of document.querySelectorAll('[data-carte]')) b.setAttribute('aria-pressed', b.dataset.carte === garde.carte); for (const b of document.querySelectorAll('[data-niveau]')) b.setAttribute('aria-pressed', b.dataset.niveau === garde.niveau); $('m-victoires').textContent = garde.victoires ? `${garde.victoires} victoire${garde.victoires > 1 ? 's' : ''}` : ''; for (const b of document.querySelectorAll('.son')) b.textContent = garde.son ? 'Son : oui' : 'Son : non'; }
 
 /* ---------- commandes ---------- */
@@ -1116,7 +1116,7 @@ document.addEventListener('touchmove', e => { if (!(e.target.closest && e.target
 addEventListener('pagehide', () => { if (R.actif) R.quitte(); }); // page fermée : les autres sont prévenus tout de suite
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); else if (R.actif) { for (const l of R.liens) l.dernier = performance.now(); R.reconnecte(); veille(); } }); addEventListener('blur', () => { if (S.etat === 'jeu') lacheTout(); });
 const clic = (id, f) => $(id).addEventListener('click', () => { Sons.demarre(); f(); });
-clic('jouer', nouvellePartie); clic('rejouer', nouvellePartie); branchePlusieurs(clic); clic('b-pause', () => pause(true)); clic('reprendre', () => pause(false)); clic('quitter', () => { if (R.actif) R.quitte(); menu(); }); clic('f-menu', () => { if (!R.actif) menu(); else { if (R.hote) R.tous('retour'); retourSalon(); } }); clic('b-boutique', () => { $('dit').textContent = ''; boutique('tenues'); }); clic('b-ferme', () => { $('boutique').hidden = true; affNiveau(); });
+clic('jouer', nouvellePartie); clic('rejouer', nouvellePartie); branchePlusieurs(clic); clic('b-pause', () => pause(true)); clic('reprendre', () => pause(false)); clic('quitter', () => { if (R.actif) R.quitte(); menu(); }); clic('f-menu', () => { if (!R.actif) menu(); else { if (R.hote) R.tous('retour'); retourSalon(); } }); for (const b of document.querySelectorAll('.b-boutique')) b.addEventListener('click', () => { Sons.demarre(); $('dit').textContent = ''; boutique('tenues'); }); clic('b-ferme', () => { $('boutique').hidden = true; affNiveau(); });
 for (const b of document.querySelectorAll('[data-onglet]')) b.addEventListener('click', () => { $('dit').textContent = ''; boutique(b.dataset.onglet); });
 for (const b of document.querySelectorAll('.b-pseudo')) b.addEventListener('click', () => { Sons.demarre(); ouvrePseudo(); });
 clic('pseudo-ok', () => changePseudo($('s-pseudo').value)); clic('pseudo-non', () => { $('s-pseudo').blur(); $('pseudo').hidden = true; }); $('s-pseudo').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') changePseudo($('s-pseudo').value); });

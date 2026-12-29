@@ -21,6 +21,8 @@ Petit jeu 3D pour enfants dans un monde de champignons, à jouer dans le navigat
 3. Sur les autres, toucher « À plusieurs », taper le code, puis « Rejoindre ».
 4. Le premier choisit la carte et le niveau, puis touche « Lancer ». Il doit garder le jeu à l'écran.
 
+La boutique et le pseudo restent accessibles dans l'écran « À plusieurs » et à la fin d'une partie, sans quitter le groupe.
+
 ## Commandes
 
 - **Écran tactile** : pouce gauche pour avancer, glisser à droite pour regarder, boutons pour tirer, sauter et construire.
