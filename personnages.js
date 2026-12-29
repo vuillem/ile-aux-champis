@@ -1,5 +1,5 @@
 'use strict';
-// Personnages (16 tenues) et armes-jouets. Le modèle regarde vers +z ; sa droite est vers -x.
+// Personnages (34 tenues, dont 18 à la boutique) et armes-jouets. Le modèle regarde vers +z ; sa droite est vers -x.
 const CAPS = (r, l) => new T.CapsuleGeometry(r, l, 3, 9);
 function blocRond(w, h, d, r = .08) { // boîte aux arêtes adoucies
   const g = new T.BoxGeometry(2, 2, 2, 3, 3, 3), p = g.attributes.position, n = g.attributes.normal, m = [w / 2, h / 2, d / 2]; r = Math.min(r, ...m.map(v => v * .95));
@@ -46,6 +46,14 @@ const COIFFES = {
   samourai: (c, d) => [P(DEMI, c, 0, TETE + .05, -.01, .255, .27, .255), P(new T.CylinderGeometry(.26, .38, .2, 18, 1, true, PI2 + .5, 2 * Math.PI - Math.PI - 1), c, 0, TETE - .02, -.02), P(TORE(.25, .02), d, 0, TETE + .07, -.01, 1, 1, 1, PI2), P(TORE(.2, .022, Math.PI), d, 0, TETE + .4, .2, 1, 1, 1, 0, 0, Math.PI), P(PETITE, d, 0, TETE + .2, .23, .045, .045, .02)],
   licorne: (c, d) => [P(new T.SphereGeometry(1, 18, 12, PI2 + .85, 2 * Math.PI - 1.7), c, 0, TETE + .02, -.02, .28, .3, .28), P(CONE, '#ffd23c', 0, TETE + .42, .1, .05, .3, .05, .25), ...[-1, 1].map(k => P(CONE, c, k * .16, TETE + .34, -.02, .06, .15, .04, 0, 0, -k * .3)), ...['#ff6fae', '#ffd23c', '#4fd8ff', '#a77bf0', '#ff6fae'].map((q, i) => P(LOBE, q, 0, TETE + .32 - i * .13, -.13 - (i ? .12 : 0) - (i > 3 ? -.05 : 0), .07, .1, .1))],
   vampire: (c, d) => [P(LOBE, '#1a1420', 0, TETE + .08, -.04, .228, .21, .225), P(CONE, '#1a1420', 0, TETE + .13, .17, .06, .13, .03, Math.PI - .15), ...[-1, 1].map(k => P(CONE, '#ffffff', k * .025, TETE - .135, .2, .011, .035, .011, Math.PI)), ...[-1, 1].map(k => P(blocRond(.2, .3, .03, .01), c, k * .17, 1.48, -.09, 1, 1, 1, -.2, k * .8, -k * .25)), P(PETITE, d, 0, 1.38, .13, .035)],
+  detective: (c, d) => [P(TUBE, c, 0, TETE + .14, 0, .33, .022, .35), P(TUBE, c, 0, TETE + .24, 0, .2, .19, .22), P(LOBE, c, 0, TETE + .33, 0, .2, .045, .22), P(TUBE, d, 0, TETE + .18, 0, .21, .055, .23), P(LOBE, '#5a3a22', .055, TETE - .055, .2, .06, .022, .025, 0, 0, -.2), P(LOBE, '#5a3a22', -.055, TETE - .055, .2, .06, .022, .025, 0, 0, .2)],
+  panda: (c, d) => [P(new T.SphereGeometry(1, 18, 12, PI2 + .8, 2 * Math.PI - 1.6), c, 0, TETE + .03, -.02, .29, .3, .285), ...[-1, 1].flatMap(k => [P(LOBE, d, k * .2, TETE + .28, -.02, .095, .095, .05), P(LOBE, d, k * .1, TETE + .21, .165, .05, .06, .025, -.5, 0, k * .4), P(PETITE, '#ffffff', k * .095, TETE + .22, .19, .018)]), P(PETITE, d, 0, TETE + .16, .22, .035, .025, .025)],
+  requin: (c, d) => [P(new T.SphereGeometry(1, 18, 12, PI2 + .85, 2 * Math.PI - 1.7), c, 0, TETE + .02, -.02, .29, .31, .29), P(CONE, c, 0, TETE + .27, .16, .19, .3, .1, PI2 - .15), P(CONE, c, 0, TETE + .38, -.14, .035, .3, .16, -.45), ...[-3, -2, -1, 0, 1, 2, 3].map(i => P(CONE, '#ffffff', i * .045, TETE + .165 - Math.abs(i) * .012, .235 - Math.abs(i) * .018, .02, .06, .012, Math.PI)), ...[-1, 1].flatMap(k => [P(PETITE, '#ffffff', k * .17, TETE + .24, .13, .035), P(PETITE, '#22252e', k * .185, TETE + .245, .15, .02)]), P(CONE, d, 0, 1.12, -.26, .04, .3, .17, -.9)],
+  momie: (c, d) => [P(DEMI, c, 0, TETE + .05, -.01, .225, .215, .23), ...[-.18, -.13, -.08, .1, .15, .2].map((y, i) => P(TORE(.205 - Math.abs(y + .02) * .28, .03), i % 2 ? d : c, 0, TETE + y, 0, 1, 1.05, 1.3, PI2 + (i % 2 ? .12 : -.1), i % 2 ? .06 : -.06)), P(blocRond(.05, .3, .015), c, .15, TETE - .1, -.19, 1, 1, 1, .2, 0, .3), P(blocRond(.045, .22, .015), d, -.1, TETE - .16, -.19, 1, 1, 1, .25, 0, -.2)],
+  fee: (c, d) => [P(TORE(.215, .016), c, 0, TETE + .16, .01, 1, 1, 1.2, PI2 - .2), P(PETITE, d, 0, TETE + .22, .2, .035, .05, .02), ...[-1, 1].flatMap(k => [P(PETITE, c, k * .1, TETE + .2, .18, .02, .035, .015), P(LOBE, '#ffd6f2', k * .32, 1.42, -.22, .3, .17, .018, 0, k * .4, k * .75), P(LOBE, '#c9f5ff', k * .25, 1.05, -.2, .2, .13, .018, 0, k * .4, -k * .6)])],
+  martien: (c, d) => [P(LOBE, c, 0, TETE + .12, -.02, .27, .24, .25), ...[-1, 1].flatMap(k => [P(TUBE, c, k * .13, TETE + .4, 0, .014, .22, .014, 0, 0, -k * .35), P(PETITE, d, k * .17, TETE + .51, 0, .045), P(LOBE, '#14121a', k * .085, TETE + .035, .195, .06, .075, .025, 0, 0, k * .45), P(PETITE, '#ffffff', k * .075, TETE + .06, .222, .014)])],
+  dragon: (c, d) => [P(new T.SphereGeometry(1, 18, 12, PI2 + .85, 2 * Math.PI - 1.7), c, 0, TETE + .02, -.02, .29, .3, .29), P(LOBE, c, 0, TETE + .24, .17, .15, .08, .17), ...[-1, 1].flatMap(k => [P(CONE, d, k * .15, TETE + .4, -.08, .045, .26, .045, -.5, 0, -k * .25), P(PETITE, '#ffe14d', k * .11, TETE + .32, .12, .04), P(PETITE, '#22252e', k * .113, TETE + .325, .15, .018), P(PETITE, '#22252e', k * .05, TETE + .27, .32, .014), P(CONE, c, k * .36, 1.36, -.24, .26, .5, .02, 0, k * .35, -k * 1.15), P(CONE, d, k * .27, 1.18, -.225, .16, .34, .02, 0, k * .35, -k * 1.7)]), ...[0, 1, 2].map(i => P(CONE, d, 0, TETE + .34 - i * .16, -.16 - (i ? .12 : 0), .05, .14, .05, -.7 - i * .35))],
+  pingouin: (c, d) => [P(new T.SphereGeometry(1, 18, 12, PI2 + .85, 2 * Math.PI - 1.7), c, 0, TETE + .02, -.02, .285, .3, .285), P(CONE, d, 0, TETE + .22, .28, .07, .15, .045, PI2), ...[-1, 1].flatMap(k => [P(PETITE, '#ffffff', k * .11, TETE + .27, .15, .045), P(PETITE, '#22252e', k * .11, TETE + .275, .185, .02)])],
   lunettes: (c) => [...[-1, 1].map(s => P(TORE(.062, .012), c, s * .083, TETE + .03, .215)), P(blocRond(.05, .015, .015), c, 0, TETE + .03, .22)],
   bandeau: (c) => [P(TORE(.222, .025), c, 0, TETE + .13, -.01, 1, 1, 1.4, PI2 - .12)],
   rien: () => []
@@ -76,7 +84,18 @@ const SKINS = [
   { nom: 'Père Noël', prix: 200, peau: '#f3d0b0', cheveux: ['court', '#ffffff'], haut: '#d8362f', manche: '#d8362f', bas: '#d8362f', chaussure: '#22252e', gant: '#ffffff', coiffe: ['noel', '#d8362f', '#ffffff'], ceinture: '#22252e', col: '#ffffff', sac: '#8f5a33', large: 1.14 },
   { nom: 'Vampire', prix: 220, peau: '#e6dfe8', cheveux: ['rien', '#1a1420'], haut: '#ffffff', manche: '#22202c', bas: '#22202c', chaussure: '#14121a', coiffe: ['vampire', '#8f1f3a', '#d8362f'], gilet: '#5a1f3a', cape: '#22202c' },
   { nom: 'Samouraï', prix: 260, peau: '#e3b18a', cheveux: ['court', '#14121a'], haut: '#a8322f', manche: '#2b3350', bas: '#2b3350', chaussure: '#22252e', gant: '#22252e', coiffe: ['samourai', '#a8322f', '#ffd23c'], epaules: '#a8322f', robe: '#a8322f', bandes: '#ffd23c', ceinture: '#ffd23c', sabre: true },
-  { nom: 'Licorne', prix: 300, peau: '#a86b45', cheveux: ['court', '#3a2618'], haut: '#ffffff', manche: '#ffffff', bas: '#ffffff', chaussure: '#ff8fc0', gant: '#ff8fc0', coiffe: ['licorne', '#ffffff'], ventre: '#ffd6ea', queue: '#c9a5ff', ceinture: '#ff8fc0' }
+  { nom: 'Licorne', prix: 300, peau: '#a86b45', cheveux: ['court', '#3a2618'], haut: '#ffffff', manche: '#ffffff', bas: '#ffffff', chaussure: '#ff8fc0', gant: '#ff8fc0', coiffe: ['licorne', '#ffffff'], ventre: '#ffd6ea', queue: '#c9a5ff', ceinture: '#ff8fc0' },
+  // toujours ajouter à la fin : les codes de sauvegarde suivent cet ordre
+  { nom: 'Basketteuse', prix: 100, peau: '#8a5636', cheveux: ['queue', '#1d1420'], haut: '#6a3fd0', manche: null, bas: '#6a3fd0', short: true, chaussette: '#ffffff', chaussure: '#ffd23c', coiffe: ['bandeau', '#ffd23c'], numero: '#ffd23c' },
+  { nom: 'Détective', prix: 130, peau: '#f0c7a4', cheveux: ['court', '#5a3a22'], haut: '#c9a878', manche: '#c9a878', bas: '#5a4a3c', chaussure: '#3a2618', coiffe: ['detective', '#8f6f4a', '#3a2618'], robe: '#c9a878', chemise: '#ffffff', foulard: '#a8322f', ceinture: '#5a3a22' },
+  { nom: 'Momie', prix: 160, peau: '#d8cfb0', cheveux: ['rien', '#8a7f62'], haut: '#efe6cc', manche: '#efe6cc', bas: '#e4d9ba', chaussure: '#cfc29c', gant: '#d8cba6', coiffe: ['momie', '#efe6cc', '#d8cba6'], bandes: '#cbbd94' },
+  { nom: 'Pingouin', prix: 180, peau: '#f0c7a4', cheveux: ['court', '#3a2618'], haut: '#2b3350', manche: '#2b3350', bas: '#2b3350', chaussure: '#ff9b2f', gant: '#2b3350', coiffe: ['pingouin', '#2b3350', '#ff9b2f'], ventre: '#ffffff', foulard: '#e0452f', large: 1.1 },
+  { nom: 'Panda', prix: 200, peau: '#e3b18a', cheveux: ['court', '#22252e'], haut: '#ffffff', manche: '#22252e', bas: '#22252e', chaussure: '#22252e', gant: '#22252e', coiffe: ['panda', '#ffffff', '#22252e'], ventre: '#f1f1f1', large: 1.12 },
+  { nom: 'Martien', prix: 220, peau: '#8ed957', cheveux: ['rien', '#5a9e35'], haut: '#c8d2dc', manche: '#c8d2dc', bas: '#aab7c6', chaussure: '#6a42b8', gant: '#6a42b8', coiffe: ['martien', '#8ed957', '#ff6fae'], plastron: '#ff6fae', ceinture: '#6a42b8', epaules: '#6a42b8' },
+  { nom: 'Fée', prix: 240, peau: '#7c4c30', cheveux: ['long', '#d9418c'], haut: '#ff8fc0', manche: null, bas: '#ffd6ea', chaussure: '#d9418c', coiffe: ['fee', '#ffd23c', '#4fd8ff'], robe: '#ff8fc0', ceinture: '#ffd23c' },
+  { nom: 'Requin', prix: 280, peau: '#f0c7a4', cheveux: ['court', '#7a3d1e'], haut: '#5f8fb8', manche: '#5f8fb8', bas: '#5f8fb8', chaussure: '#3f6f98', gant: '#3f6f98', coiffe: ['requin', '#5f8fb8', '#3f6f98'], ventre: '#f4f6f8', queue: '#5f8fb8' },
+  { nom: 'Dragon', prix: 350, peau: '#d49a70', cheveux: ['court', '#1a1210'], haut: '#c9302c', manche: '#c9302c', bas: '#a8242a', chaussure: '#ffb52e', gant: '#ffb52e', coiffe: ['dragon', '#c9302c', '#ffb52e'], ventre: '#ffd98a', queue: '#c9302c', crete: '#ffb52e', large: 1.06 },
+  { nom: 'Champi d\'or', prix: 500, peau: '#f3d0b0', cheveux: ['carre', '#fff3d6'], haut: '#fff0d2', manche: '#fff0d2', bas: '#e0a13a', chaussure: '#b07a1e', gant: '#ffd23c', coiffe: ['champi', '#ffc62e', '#fff8df'], cape: '#8a2f9a', ceinture: '#b07a1e', epaules: '#ffd23c', etoile: '#ffef9a' }
 ];
 const cacheSkin = {}, COU = 1.45;
 function geometriesSkin(i) {
@@ -152,10 +171,23 @@ const geoArmes = {
   abeilles: fusion([ // ruche portative
     ...[0, 1, 2, 3].map(i => P(TORE([.09, .125, .125, .085][i], .045), '#e0a13a', 0, .07, .02 + i * .08)), P(TUBE, '#c98524', 0, .07, .14, .12, .26, .12, PI2), P(new T.CylinderGeometry(.07, .05, .12, 12), '#5a3a22', 0, .07, .37, 1, 1, 1, PI2), P(TUBE, G2, 0, .07, .432, .055, .004, .055, PI2), P(blocRond(.055, .17, .07, .02), '#8f5a33', 0, -.1, -.02, 1, 1, 1, .25), P(blocRond(.05, .1, .22, .03), '#8f5a33', 0, .02, -.2), ...[[.1, .2, .1], [-.09, .22, .22]].flatMap(([x, y, z]) => [P(PETITE, '#ffd23c', x, y, z, .03, .028, .042), P(PETITE, G2, x, y, z, .031, .029, .012), P(LOBE, '#dff6ff', x, y + .03, z, .045, .008, .02)])])
 };
-const ORDRE_ARMES = ['bulles', 'ventouses', 'confettis', 'spores', 'glace', 'arc', 'tartes', 'ballons', 'ressort', 'abeilles'];
+Object.assign(geoArmes, { // armes de la boutique
+  vent: fusion([ // soufflerie : gros pavillon, hélice et réservoir
+    P(TUBE, '#3fb39a', 0, .05, .08, .09, .34, .09, PI2), P(new T.CylinderGeometry(.17, .07, .26, 18, 1, true), '#8fe3c8', 0, .05, .4, 1, 1, 1, PI2), P(TORE(.17, .018), '#ffffff', 0, .05, .53), ...[0, 1, 2].map(i => P(blocRond(.045, .26, .015, .006), '#fff3d6', 0, .05, .4, 1, 1, 1, 0, 0, i * 1.047)), P(PETITE, '#ff7a2f', 0, .05, .42, .03),
+    P(CAPS(.06, .12), '#ffffff', 0, .19, 0, 1, 1, 1, PI2), P(TUBE, G1, 0, .12, .1, .016, .1, .016), P(blocRond(.06, .18, .08, .02), G2, 0, -.1, -.02, 1, 1, 1, .25), P(blocRond(.06, .1, .22, .03), '#2f8f7a', 0, .02, -.2), P(TORE(.095, .014), '#ffd23c', 0, .05, .2)]),
+  etoiles: fusion([ // sceptre : manche torsadé, étoile en tête
+    P(TUBE, '#7a4fd0', 0, .02, .12, .028, .72, .028, PI2), ...[0, 1, 2, 3, 4].map(i => P(TORE(.032, .01), '#ffd23c', 0, .02, -.12 + i * .12, 1, 1, 1, .35)), P(PETITE, '#ff8fc0', 0, .02, -.26, .045), P(TORE(.12, .016), '#c8d2dc', 0, .02, .6, 1, 1, 1, 0, PI2),
+    ...[0, 1, 2, 3, 4].map(i => P(CONE, '#ffe14d', Math.sin(i * 1.2566) * .075, .02 + Math.cos(i * 1.2566) * .075, .6, .055, .13, .035, 0, 0, -i * 1.2566)), P(PETITE, '#fff6d0', 0, .02, .6, .055, .055, .04), P(blocRond(.05, .13, .06, .02), G2, 0, -.06, .02, 1, 1, 1, .2)]),
+  lunette: fusion([ // long canon à bouchon, avec une vraie lunette de jouet
+    P(blocRond(.085, .12, .42, .03), '#8a6ad8', 0, .02, .02), P(TUBE, G1, 0, .045, .58, .028, .72, .028, PI2), P(TUBE, '#ffd23c', 0, .045, .93, .042, .06, .042, PI2), P(TUBE, '#d9a066', 0, .045, .985, .03, .06, .03, PI2), P(TUBE, '#ff8fc0', 0, .045, .42, .036, .05, .036, PI2),
+    P(TUBE, G2, 0, .175, .1, .038, .34, .038, PI2), P(TUBE, G2, 0, .175, .3, .055, .08, .055, PI2), P(TUBE, '#a8f0ff', 0, .175, .342, .046, .006, .046, PI2), P(TUBE, G2, 0, .175, -.09, .048, .06, .048, PI2), ...[0, .2].map(z => P(blocRond(.03, .06, .04, .01), '#ffd23c', 0, .11, z)),
+    P(blocRond(.06, .14, .32, .03), '#c98a4b', 0, -.03, -.32, 1, 1, 1, -.16), P(blocRond(.065, .16, .03, .012), G2, 0, -.055, -.49, 1, 1, 1, -.16), P(blocRond(.055, .16, .07, .02), G2, 0, -.1, -.08, 1, 1, 1, .3), P(blocRond(.07, .06, .26, .02), '#c98a4b', 0, 0, .34)])
+});
+const ORDRE_ARMES = ['bulles', 'ventouses', 'confettis', 'spores', 'glace', 'arc', 'tartes', 'ballons', 'ressort', 'abeilles', 'vent', 'etoiles', 'lunette']; // toujours ajouter à la fin : les codes de sauvegarde suivent cet ordre
 // position de l'arme et des deux mains (repère du buste)
 const TENUES_ARMES = { bulles: { a: [-.1, -.1, .27], d: [-.1, -.2, .24], g: [-.07, -.18, .46] }, spores: { a: [-.12, -.08, .24], d: [-.12, -.17, .14], g: [-.1, -.12, .52] }, tartes: { a: [-.2, .06, .12], d: [-.19, -.06, .17], g: [-.15, -.03, .4] }, arc: { a: [.08, 0, .26], d: [-.06, .02, .2], g: [.08, -.02, .47] },
-  confettis: { a: [-.12, -.08, .24], d: [-.12, -.18, .17], g: [-.08, -.1, .54] }, ventouses: { a: [-.08, -.02, .28], d: [-.08, -.12, .24], g: [-.03, -.13, .27] }, glace: { a: [-.12, -.1, .24], d: [-.12, -.2, .19], g: [-.08, -.1, .5] }, ballons: { a: [-.12, -.08, .24], d: [-.12, -.18, .21], g: [-.08, -.12, .5] }, ressort: { a: [-.1, -.06, .26], d: [-.1, -.18, .23], g: [-.05, -.08, .33] }, abeilles: { a: [-.12, -.08, .24], d: [-.12, -.18, .22], g: [-.03, -.05, .4] } };
+  confettis: { a: [-.12, -.08, .24], d: [-.12, -.18, .17], g: [-.08, -.1, .54] }, ventouses: { a: [-.08, -.02, .28], d: [-.08, -.12, .24], g: [-.03, -.13, .27] }, glace: { a: [-.12, -.1, .24], d: [-.12, -.2, .19], g: [-.08, -.1, .5] }, ballons: { a: [-.12, -.08, .24], d: [-.12, -.18, .21], g: [-.08, -.12, .5] }, ressort: { a: [-.1, -.06, .26], d: [-.1, -.18, .23], g: [-.05, -.08, .33] }, abeilles: { a: [-.12, -.08, .24], d: [-.12, -.18, .22], g: [-.03, -.05, .4] },
+  vent: { a: [-.14, -.08, .24], d: [-.14, -.18, .22], g: [-.06, -.06, .42] }, etoiles: { a: [-.12, -.06, .26], d: [-.12, -.12, .28], g: [-.08, -.08, .5] }, lunette: { a: [-.12, -.07, .24], d: [-.12, -.17, .16], g: [-.1, -.1, .55] } };
 
 const BUSTE = 1.24, BAS = new T.Vector3(0, -1, 0);
 function tendBras(b, x, y, z) { // place le coude et la main sur la cible (deux segments)
@@ -195,4 +227,22 @@ function marcheModele(M, phase, va, sol, pitch, recul, A = REPOS) {
   M.torse.rotation.set(va * .04 + respire * .012, -A.hanche * .7 - s * .2 * va, c * .035 * va + Math.sin(A.t * 1.1) * .018 * calme);
   M.tete.rotation.set(-pitch * .4 - va * .05 + Math.abs(c) * .05 * va + A.choc * .25, -A.hanche * .3 + A.tete + s * .1 * va, -A.tz * .6 - c * .03 * va);
   M.buste.rotation.set(va * .03 - pitch * .75 + respire * .015, -A.hanche - s * .16 * va, c * .05 * va); M.buste.position.set(0, BUSTE + respire * .006 - Math.abs(s) * .02 * va, va * .05 - recul * .5);
+}
+// Gestes (voir « gestes » dans jeu.js) : la culbute en l'air, le corps à plat, le genou à terre et les bras qui battent.
+const Q1 = new T.Quaternion(), E1 = new T.Euler();
+function poseGeste(M, g, A, dt) {
+  if (A.rot === undefined) Object.assign(A, { rot: 0, couche: 0, bas: 0, mou: 0 }); const h = Math.min(dt, .05), vol = g === 2 || g === 6, sol = g === 3 || g === 4, vers = (v, k) => Math.min(1, h * k) * v, tour = 2 * Math.PI, m = M.modele;
+  if (vol) A.rot += (g === 2 ? 1 : -1) * h * 8.5; else { const but = g === 3 ? PI2 : g === 4 ? -PI2 : 0, cible = but + Math.round((A.rot - but) / tour) * tour; A.rot += vers(cible - A.rot, sol ? 20 : 13); if (!g && Math.abs(A.rot - cible) < .01) A.rot = 0; }
+  A.couche += vers((sol ? 1 : 0) - A.couche, 16); A.bas += vers((g === 5 ? 1 : 0) - A.bas, 16); A.mou += vers((vol || sol ? 1 : g === 1 ? .8 : 0) - A.mou, 16);
+  m.position.z = 0; if (!g && !A.rot && A.mou < .01 && A.bas < .01 && A.couche < .01) return;
+  const c = Math.cos(A.rot), s = Math.sin(A.rot); m.rotation.x += A.rot; m.position.y += .9 * (1 - c) - .7 * A.couche * Math.abs(s) - .4 * A.bas; m.position.z = -.9 * s; if (A.rot || A.couche) { m.rotation.y *= 1 - A.mou; m.rotation.z *= 1 - A.mou; }
+  M.jambes.forEach(({ cuisse, tibia }, i) => {
+    const b = Math.sin(A.t * 13 + i * Math.PI); let u = -.75 + b * .55, v = 1.1 - b * .4; if (g === 3) { u = i ? -.5 : .08; v = i ? .9 : .15; } else if (g === 4) { u = i ? -.9 : -.15; v = i ? 1.1 : .2; }
+    if (g !== 1) { cuisse.rotation.x += (u - cuisse.rotation.x) * A.mou; tibia.rotation.x += (v - tibia.rotation.x) * A.mou; } cuisse.rotation.x += ((i ? .1 : -1.4) - cuisse.rotation.x) * A.bas; tibia.rotation.x += ((i ? 1.45 : 1.45) - tibia.rotation.x) * A.bas;
+  });
+  if (A.mou > .01) { // le bras libre lâche l'arme et bat l'air ; l'autre la garde
+    const { epaule, coude } = M.bras[0], b = Math.sin(A.t * 15); E1.set(sol ? -2.5 : -1.2 + b * .9, 0, sol ? .6 : .9 + b * .3); epaule.quaternion.slerp(Q1.setFromEuler(E1), A.mou); E1.set(-.4, 0, 0); coude.quaternion.slerp(Q1.setFromEuler(E1), A.mou); M.pose = '';
+  }
+  if (g === 1) { m.rotation.z += Math.sin(A.t * 17) * .2 * A.mou; m.rotation.x -= .16 * A.mou; } // il titube
+  M.torse.rotation.x += A.bas * .25; M.tete.rotation.x += A.bas * .2 - (g === 3 ? .5 * A.couche : 0);
 }

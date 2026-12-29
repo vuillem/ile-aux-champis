@@ -31,6 +31,15 @@ const Sons = {
       case 'spores': this.bruit(2600, .22, .35 * v); this.note(260, 90, .16, .2 * v, 'triangle'); break;
       case 'tartes': this.note(170, 420, .2, .3 * v, 'triangle'); break;
       case 'arc': this.note(1300, 320, .22, .22 * v, 'triangle'); break;
+      case 'confettis': this.note(700 + Math.random() * 200, 500, .05, .1 * v, 'square'); break;
+      case 'ventouses': this.note(420, 160, .1, .24 * v, 'triangle'); this.bruit(1800, .05, .14 * v); break;
+      case 'glace': this.bruit(5000, .14, .18 * v); this.note(1500, 1900, .08, .07 * v); break;
+      case 'ballons': this.note(120, 260, .16, .34 * v, 'triangle'); this.bruit(600, .1, .2 * v); break;
+      case 'ressort': this.note(180, 540, .16, .3 * v, 'triangle'); break;
+      case 'abeilles': this.note(210, 250, .28, .14 * v, 'sawtooth'); this.note(222, 236, .28, .1 * v, 'sawtooth'); break;
+      case 'vent': this.bruit(900, .38, .5 * v); this.note(300, 80, .3, .16 * v); break;
+      case 'etoiles': [1047, 1319, 1568].forEach((f, i) => this.note(f, f * 1.02, .16, .13 * v, 'triangle', i * .035)); break;
+      case 'lunette': this.note(240, 60, .14, .42 * v, 'triangle'); this.bruit(2200, .1, .3 * v); this.note(1700, 900, .2, .08 * v, 'sine', .02); break;
       case 'splash': this.bruit(1300, .38, .5 * v); this.note(150, 50, .3, .35 * v); break;
       case 'touche': this.note(900, 1500, .07, .2 * v, 'square'); break;
       case 'aie': this.note(330, 170, .16, .3, 'sawtooth'); break;

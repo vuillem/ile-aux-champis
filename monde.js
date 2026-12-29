@@ -2,7 +2,7 @@
 // Outils communs à toutes les cartes (collisions, formes) et première carte, l'île.
 // Les cartes sont toujours les mêmes, pour que le joueur apprenne à les connaître.
 // Convention d'angle partout : avant = (sin a, cos a) sur (x, z).
-const RAYON_ILE = 108, TAILLE = 260, PAS = 2, N = TAILLE / PAS;
+const RAYON_ILE = 135, TAILLE = 328, PAS = 2, N = TAILLE / PAS;
 const lisse = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
 const ecart = (a, b) => { let d = (a - b) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
 
@@ -21,7 +21,7 @@ function bruit(x, z) {
 function relief(x, z) {
   const r = Math.hypot(x, z);
   const h = 1.6 + Math.pow(bruit(x / 34 + 9, z / 34 + 4), 1.5) * 11 + bruit(x / 11, z / 11) * 1.3;
-  return -5 + lisse(124, 96, r) * (h + 5);
+  return -5 + lisse(152, 122, r) * (h + 5);
 }
 
 const Monde = { maisons: [], geants: [], rebonds: [], coffresFixes: [], constructions: [], blocs: [], grille: new Map(), mobiles: [], obstacles: [] }; // carte en cours, voir chargeCarte
@@ -45,12 +45,12 @@ function placeIle() {
     if (Monde.maisons.some(m => Math.hypot(m.x - x, m.z - z) < 31)) continue;
     Monde.maisons.push({ x, z, y: Math.max(2, relief(x, z)), porte: Math.atan2(-x, -z) + (alea() - .5) * 1.6, v: Monde.maisons.length % 4 });
   }
-  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+  const nivelle = () => { for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
     const x = i * PAS - TAILLE / 2, z = j * PAS - TAILLE / 2;
     let h = relief(x, z);
     for (const m of Monde.maisons) { const d = Math.hypot(x - m.x, z - m.z); if (d < 17) h += (m.y - h) * lisse(17, 9.5, d); }
     H[j * (N + 1) + i] = h;
-  }
+  } }; nivelle();
   const libre = (x, z, marge) => Monde.maisons.every(m => Math.hypot(m.x - x, m.z - z) > 9 + marge) && Monde.geants.every(g => Math.hypot(g.x - x, g.z - z) > g.r + marge + 1.5);
   garde = 0;
   while (Monde.geants.length < 62 && garde++ < 9000) {
@@ -64,6 +64,13 @@ function placeIle() {
     if (!libre(x, z, 2) || Monde.rebonds.some(b => Math.hypot(b.x - x, b.z - z) < 12)) continue;
     Monde.rebonds.push({ x, z, y: hauteur(x, z), R: 1.7, anim: 0 });
   }
+  // couronne ajoutée autour de l'île d'origine, dont le centre ne change pas
+  const avant = graine; graine = 4242; const anneau = (a, b) => { const u = alea() * 6.283, r = Math.sqrt(a * a + alea() * (b * b - a * a)); return [Math.sin(u) * r, Math.cos(u) * r]; }, dedans = (x, z, m) => libre(x, z, m) && Monde.rebonds.every(b => Math.hypot(b.x - x, b.z - z) > m + 3);
+  for (garde = 0; Monde.maisons.length < 15 && garde < 6000; garde++) { const [x, z] = anneau(98, 116); if (Monde.maisons.some(m => Math.hypot(m.x - x, m.z - z) < 31) || !dedans(x, z, 7)) continue; Monde.maisons.push({ x, z, y: Math.max(2, relief(x, z)), porte: Math.atan2(-x, -z) + (alea() - .5) * 1.6, v: Monde.maisons.length % 4 }); }
+  nivelle();
+  for (garde = 0; Monde.geants.length < 98 && garde < 9000; garde++) { const [x, z] = anneau(92, 125), e = .75 + alea() * alea() * 1.3; if (dedans(x, z, 3.5 * e + 1)) Monde.geants.push({ x, z, r: .85 * e, h: 6.2 * e, R: 4.3 * e, H: 2.6 * e, v: 1 + (alea() * 4 | 0), e }); }
+  for (garde = 0; Monde.rebonds.length < 44 && garde < 5000; garde++) { const [x, z] = anneau(92, 122); if (libre(x, z, 2) && Monde.rebonds.every(b => Math.hypot(b.x - x, b.z - z) > 12)) Monde.rebonds.push({ x, z, y: 0, R: 1.7, anim: 0 }); }
+  graine = avant; for (const b of Monde.rebonds) b.y = hauteur(b.x, b.z);
   for (const g of Monde.geants) g.y = hauteur(g.x, g.z) - .3;
   for (const m of Monde.maisons) {
     m.y = hauteur(m.x, m.z);
@@ -280,11 +287,13 @@ function creeDecor(scene) {
   const eau = new T.Mesh(new T.CircleGeometry(520, 48).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#35bfc0', transparent: true, opacity: .86 })); eau.position.y = .35; scene.add(eau); Monde.eau = eau;
 
   const m4 = new T.Matrix4(), q = new T.Quaternion(), Y = new T.Vector3(0, 1, 0);
-  const instances = (geo, liste, ombre = true, mat = matCouleurs) => {
-    const im = new T.InstancedMesh(geo, mat, liste.length); im.castShadow = ombre; im.receiveShadow = true; im.frustumCulled = false;
+  const lot = (geo, liste, ombre = true, mat = matCouleurs) => {
+    const im = new T.InstancedMesh(geo, mat, liste.length); im.castShadow = ombre; im.receiveShadow = true; 
     liste.forEach((o, i) => im.setMatrixAt(i, m4.compose(new T.Vector3(o.x, o.y, o.z), q.setFromAxisAngle(Y, o.a || 0), new T.Vector3(o.e || 1, o.ey || o.e || 1, o.e || 1)))); scene.add(im); return im;
   };
   // champignons géants
+  // semis découpé en carrés : ceux qui sont hors de la vue ne sont pas dessinés
+  const instances = (geo, liste, ...reste) => { const c = {}, pas = liste.length > 300 ? TAILLE / 4 : TAILLE / 2; for (const o of liste) (c[Math.floor(o.x / pas) + ',' + Math.floor(o.z / pas)] ||= []).push(o); for (const l of Object.values(c)) lot(geo, l, ...reste); };
   const M = Monde.geants[0], C0 = COULEURS[0];
   const mega = new T.Mesh(fusion([pied(M.r, M.h + 1.2, C0[3]), ...chapeau(M.R, M.H, M.h, C0[0], C0[1], C0[2], 22, 44), P(new T.TorusGeometry(M.r * 1.25, .5, 8, 24), '#ffd9a6', 0, M.h * .66, 0, 1, 1, 1, Math.PI / 2)]), matDouble);
   mega.position.set(M.x, M.y, M.z); mega.castShadow = mega.receiveShadow = true; scene.add(mega);
@@ -295,13 +304,13 @@ function creeDecor(scene) {
   // champignons-trampolines
   creeRebonds(scene);
   // petites plantes sans collision
-  const seme = (n, min, max) => { const l = []; let g2 = 0; while (l.length < n && g2++ < n * 6) { const a = alea() * 6.283, r = Math.sqrt(alea()) * 104, x = Math.sin(a) * r, z = Math.cos(a) * r; if (maisonIci(x, z, 7.5) || hauteur(x, z) < 1.2) continue; l.push({ x, y: hauteur(x, z) - .04, z, a: alea() * 6.28, e: min + alea() * (max - min) }); } return l; };
+  const seme = (n, min, max) => { const l = []; let g2 = 0; while (l.length < n && g2++ < n * 6) { const a = alea() * 6.283, r = Math.sqrt(alea()) * 130, x = Math.sin(a) * r, z = Math.cos(a) * r; if (maisonIci(x, z, 7.5) || hauteur(x, z) < 1.2) continue; l.push({ x, y: hauteur(x, z) - .04, z, a: alea() * 6.28, e: min + alea() * (max - min) }); } return l; };
   const brin = new T.ConeGeometry(.09, .75, 3, 1, true);
-  instances(fusion([0, 1, 2, 3, 4].map(i => P(brin, i % 2 ? '#3fae5a' : '#8fd05a', Math.sin(i * 1.3) * .22, .3, Math.cos(i * 1.3) * .22, 1, .7 + i * .12, 1, Math.cos(i * 1.3) * .35, 0, -Math.sin(i * 1.3) * .35))), seme(1300, .7, 1.7), false);
-  for (const k of [1, 2, 3, 4]) { const K = COULEURS[k]; instances(fusion([pied(.09, .42, K[3], 1.5, 5, 2), ...chapeau(.3, .22, .36, K[0], K[1], K[2], 4, 8)]), seme(70, .8, 2.4), false); }
-  instances(fusion([P(new T.CylinderGeometry(1, 1, 1, 3, 1, true), '#3fae5a', 0, .3, 0, .035, .6, .035), ...[0, 1, 2, 3, 4].map(i => P(GRAIN, '#ffffff', Math.sin(i * 1.257) * .15, .62, Math.cos(i * 1.257) * .15, .11, .05, .11)), P(GRAIN, '#ffc93c', 0, .65, 0, .09)]), seme(240, .8, 1.5), false);
+  instances(fusion([0, 1, 2, 3, 4].map(i => P(brin, i % 2 ? '#3fae5a' : '#8fd05a', Math.sin(i * 1.3) * .22, .3, Math.cos(i * 1.3) * .22, 1, .7 + i * .12, 1, Math.cos(i * 1.3) * .35, 0, -Math.sin(i * 1.3) * .35))), seme(2000, .7, 1.7), false);
+  for (const k of [1, 2, 3, 4]) { const K = COULEURS[k]; instances(fusion([pied(.09, .42, K[3], 1.5, 5, 2), ...chapeau(.3, .22, .36, K[0], K[1], K[2], 4, 8)]), seme(110, .8, 2.4), false); }
+  instances(fusion([P(new T.CylinderGeometry(1, 1, 1, 3, 1, true), '#3fae5a', 0, .3, 0, .035, .6, .035), ...[0, 1, 2, 3, 4].map(i => P(GRAIN, '#ffffff', Math.sin(i * 1.257) * .15, .62, Math.cos(i * 1.257) * .15, .11, .05, .11)), P(GRAIN, '#ffc93c', 0, .65, 0, .09)]), seme(370, .8, 1.5), false);
   // rochers de bord de mer
-  const rocs = []; for (let i = 0; i < 60; i++) { const a = i / 60 * 6.283 + alea() * .1, r = 111 + alea() * 9; rocs.push({ x: Math.sin(a) * r, z: Math.cos(a) * r, y: 0, a: alea() * 6, e: 1.2 + alea() * 3 }); }
+  const rocs = []; for (let i = 0; i < 76; i++) { const a = i / 76 * 6.283 + alea() * .1, r = 139 + alea() * 9; rocs.push({ x: Math.sin(a) * r, z: Math.cos(a) * r, y: 0, a: alea() * 6, e: 1.2 + alea() * 3 }); }
   instances(new T.DodecahedronGeometry(1), rocs, false, toon({ color: '#8f9bb0' }));
 
   // maisons
