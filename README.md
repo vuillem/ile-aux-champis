@@ -11,7 +11,7 @@ Petit jeu 3D pour enfants dans un monde de champignons, à jouer dans le navigat
 - **À plusieurs**, chacun pour soi, sur 3 appareils au maximum. Il n'y a ni discussion écrite ni vocale. Chacun peut choisir son pseudo (12 lettres au plus), gardé sur son appareil et montré aux autres joueurs de la partie.
 - **Batailles** : fouiller les maisons et les coffres, construire des rampes et des plateformes, rester dans le cercle. Le dernier debout gagne.
 - **Course** : le premier à l'arrivée gagne. Celui qui tombe ou se fait assommer repart au dernier drapeau, joueur comme adversaire.
-- **13 armes-jouets**, dont 3 seulement à la boutique : canon à vent, sceptre à étoiles et lance-bouchon à lunette (garder le doigt sur « tirer » pour zoomer, relâcher pour tirer). Les plus puissantes sont lourdes et longues à recharger, les plus légères font courir plus vite.
+- **13 armes-jouets**, dont 3 vendues seulement à la boutique (elles tombent au sol quand leur porteur est éliminé, et servent alors à qui les ramasse jusqu'à la fin de la partie) : canon à vent, sceptre à étoiles et lance-bouchon à lunette (garder le doigt sur « tirer » pour zoomer, relâcher pour tirer). Les plus puissantes sont lourdes et longues à recharger, les plus légères font courir plus vite.
 - **34 tenues**, dont 18 à acheter avec des pièces gagnées en jouant. Il n'y a jamais d'argent réel.
 
 ## Jouer à plusieurs

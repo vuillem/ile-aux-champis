@@ -20,7 +20,7 @@ const ARMES = {
   ballons: { nom: 'Lance-ballons', couleur: '#54d06a', allure: 0.85, cadence: 1.45, degats: 44, vitesse: 23, portee: 90, taille: .34, ecart: .01, splash: 4.5, chute: 17, meche: 1.7, pref: 15 }, // rebondit puis éclate
   ressort: { nom: 'Gant à ressort', couleur: '#e0452f', allure: 1.05, cadence: .6, degats: 20, vitesse: 42, portee: 7.5, taille: .36, ecart: 0, pousse: 17, pref: 4 }, // repousse
   abeilles: { nom: 'Ruche à abeilles', couleur: '#ffd23c', allure: 0.95, cadence: 1.6, degats: 17, vitesse: 16, portee: 46, taille: .17, ecart: .2, plombs: 3, guide: 3, pref: 20 }, // suit sa cible
-  // seulement à la boutique (exclu) : jamais dans un coffre, ni chez les adversaires, ni au sol
+  // seulement à la boutique (exclu) : jamais dans un coffre. Elles tombent au sol avec leur porteur ; les ramasser ne les débloque pas à la boutique
   vent: { nom: 'Canon à vent', couleur: '#8fe3c8', exclu: true, allure: 0.93, cadence: 1.2, degats: 14, vitesse: 34, portee: 15, taille: .55, ecart: 0, pousse: 25, pref: 7 }, // fait décoller celui qu'il touche
   etoiles: { nom: 'Sceptre à étoiles', couleur: '#ffe14d', exclu: true, cadence: .85, degats: 10, vitesse: 34, portee: 44, taille: .24, ecart: .1, plombs: 5, guide: 1.6, pref: 16 }, // gerbe qui se resserre sur la cible
   lunette: { nom: 'Lance-bouchon à lunette', couleur: '#8a6ad8', exclu: true, allure: 0.8, cadence: 2.2, degats: 70, vitesse: 150, portee: 135, taille: .15, ecart: 0, zoom: 17, pref: 34 } }; // zoom : champ de vision en degrés, doigt maintenu
@@ -130,7 +130,7 @@ function poseArme(arme, x, y, z, pour = null, refus = null, id = ++S.nButin) {
   m.scale.setScalar(1.7); rond.position.y = .05; g.add(m, rond); g.position.set(x, y, z); scene.add(g); S.butins.push({ id, arme, x, y, z, g, m, pour, refus, t: 0, reste: 0 }); if (R.hote) R.tous('butin', id, arme, x, y, z, num(pour));
 }
 function laisseArmes(v, par) { // tout ce qu'il a récupéré, en cercle autour de lui
-  const L = v.armes.filter(a => a !== 'bulles' && !ARMES[a].exclu), a0 = Math.random() * 6.283;
+  const L = v.armes.filter(a => a !== 'bulles'), a0 = Math.random() * 6.283;
   L.forEach((a, i) => { const u = a0 + i / L.length * 2 * PI; let x = v.x + sin(u) * 1.7, z = v.z + cos(u) * 1.7; if (solide(x, v.y + 1, z) || appui(x, v.y + .5, z).y < v.y - 3) { x = v.x; z = v.z; } poseArme(a, x, v.y + .2, z, par && par.humain ? par : null); });
 }
 const tombe = (o, dt) => { const s = appui(o.x, o.y + .5, o.z).y; if (o.y > s) { o.y = max(s, o.y - 9 * dt); o.g.position.y = o.y; } }; // si la planche dessous disparaît, le butin descend
@@ -146,9 +146,9 @@ function majButins(dt) {
       let ancien = null;
       if (p.armes.length >= MAX_ARMES) { // sac plein : il faut rester dessus un instant pour échanger
         if (!p.humain) continue; if (!o.reste) dis(p, 'Reste ici pour échanger ton arme.', 1.2); o.reste += dt; if (o.reste < .9) continue;
-        ancien = p.choix !== 'bulles' && !ARMES[p.choix].exclu ? p.choix : p.armes.find(a => a !== 'bulles' && !ARMES[a].exclu); p.armes.splice(p.armes.indexOf(ancien), 1);
+        ancien = p.choix !== 'bulles' ? p.choix : p.armes.find(a => a !== 'bulles' && !ARMES[a].exclu); p.armes.splice(p.armes.indexOf(ancien), 1);
       }
-      p.armes.push(o.arme); if (p.humain) { prend(p, o.arme); dis(p, ancien ? `${avecPoids(o.arme)}, à la place de : ${ARMES[ancien].nom}` : `${avecPoids(o.arme)} !`, 2.4); }
+      p.armes.push(o.arme); if (p.humain) { prend(p, o.arme); dis(p, ancien ? `${avecPoids(o.arme)}, à la place de : ${ARMES[ancien].nom}` : `${avecPoids(o.arme)} !${ARMES[o.arme].zoom ? ' Garde « tirer » pour zoomer.' : ''}`, 2.4); }
       montreButin(o, p); if (R.hote) R.tous('pris', o.id, num(p)); if (ancien) poseArme(ancien, o.x, o.y, o.z, null, p); pris = true; break;
     }
     if (pris) { scene.remove(o.g); S.butins.splice(i, 1); }
