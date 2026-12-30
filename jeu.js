@@ -356,13 +356,15 @@ function grimpe(p, dt) {
   if (!e) {
     if (p.plane || p.sonne > 0 || p.bloque > 0 || aTerre(p) || p.lache > S.temps) return false;
     for (const q of Monde.echelles) {
-      if (q.mat && q.mat.mort) continue; const dx = p.x - q.x, dz = p.z - q.z, n = dx * q.nx + dz * q.nz, l = abs(dx * q.nz - dz * q.nx); if (l > .85 || n > 1.1 || n < -1.2) continue; const v = p.mx * q.nx + p.mz * q.nz;
+      if (q.mat && q.mat.mort) continue; const dx = p.x - q.x, dz = p.z - q.z, n = dx * q.nx + dz * q.nz, l = abs(dx * q.nz - dz * q.nx); if (p.nage && p.humain && !p.auto) { // en nageant, on l'attrape de tous les côtés
+        if (l < 1.7 && n < 1.9 && n > -1.9 && p.y > q.y0 - 1.5 && p.y < q.y1 - .25 && -(p.mx * dx + p.mz * dz) > .3 * hypot(dx, dz) * hypot(p.mx, p.mz) && hypot(p.mx, p.mz) > .3) { e = q; p.tenu = true; break; } continue; }
+      if (l > .85 || n > 1.1 || n < -1.2) continue; const v = p.mx * q.nx + p.mz * q.nz;
       if (n > 0 && v < -.35 && p.y > q.y0 - 1 && p.y < q.y1 - .9) { e = q; break; }
       if (n < .3 && v > .35 && p.sol && abs(p.y - q.y1) < .7) { e = q; p.y = q.y1 - .7; break; }
     }
-    if (!e) return false; p.grimpe = e; p.lunette = 0; if (p.moi && !(S.dejaGrimpe)) { S.dejaGrimpe = true; message('Avance pour monter, recule pour descendre, saute pour lâcher.', 4); }
+    if (!e) return false; if (!p.nage) p.tenu = false; p.grimpe = e; p.lunette = 0; if (p.moi && !(S.dejaGrimpe)) { S.dejaGrimpe = true; message('Avance pour monter, recule pour descendre, saute pour lâcher.', 4); }
   }
-  const v = p.mx * e.nx + p.mz * e.nz, sens = v < -.2 ? 1 : v > .2 ? -1 : 0, k = min(1, dt * 14); p.vy = p.kx = p.kz = p.rx = p.rz = 0; p.plane = p.envol = p.sol = p.nage = false; p.support = null; p.lunette = 0; p.yAppui = p.y;
+  const v = p.tenu ? -(p.mx * sin(p.a) + p.mz * cos(p.a)) : p.mx * e.nx + p.mz * e.nz, sens = v < -.2 ? 1 : v > .2 ? -1 : 0, k = min(1, dt * 14); p.vy = p.kx = p.kz = p.rx = p.rz = 0; p.plane = p.envol = p.sol = p.nage = false; p.support = null; p.lunette = 0; p.yAppui = p.y;
   p.x += (e.x + e.nx * .45 - p.x) * k; p.z += (e.z + e.nz * .45 - p.z) * k; p.y += sens * VITESSE_ECHELLE * dt; fait(p, 7, .12); p.eau = eauEn(p.x, p.y + .6, p.z) - p.y; if (!p.humain || p.auto) p.a = Math.atan2(-e.nx, -e.nz);
   if (sens > 0 && p.y >= e.y1) { p.x = e.x - e.nx * e.recul; p.z = e.z - e.nz * e.recul; p.y = e.y1 + .05; p.grimpe = null; p.geste = 0; p.lache = S.temps + .5; }
   else if (sens < 0) { const s = appui(p.x, p.y + .3, p.z).y; if (p.y <= max(s, e.y0) + .02) { p.y = max(s, p.y); p.grimpe = null; p.geste = 0; p.lache = S.temps + .3; } }
@@ -1026,14 +1028,15 @@ function placeCamera(dt, t) {
   const dans = maisonIci(p.x, p.z, MUR + .4), maison = dans && p.y < dans.y + HAUT_MUR ? dans : null;
   if (maison !== cacheeAvant) { for (const m of [cacheeAvant, maison]) if (m) { const c = m === maison; m.toit.visible = !c; m.matMur.opacity = c ? .3 : 1; m.matMur.depthWrite = !c; } cacheeAvant = maison; }
   // la caméra recule depuis l'épaule tant que la place est libre autour d'elle et qu'elle voit la tête du personnage
-  const [dx, dy, dz] = direction(p.a, p.pitch), dist = p.plane ? 9.5 : 6.2, cx0 = -cos(p.a), cz0 = sin(p.a), toit = Monde.bateau ? plafondNef(p.x, p.y, p.z, 2.6) : null, oy = toit === null ? p.y + 1.95 : min(p.y + 1.95, toit - .42), ty = min(p.y + 1.65, oy); let e = 0;
+  if (p.moi) S.viseA = undefined; else if (S.viseA === undefined) { S.viseA = p.a; S.viseP = p.vise || 0; } else { const k = min(1, dt * 9); S.viseA += ecart(p.a, S.viseA) * k; S.viseP += ((p.vise || 0) - S.viseP) * k; } // la vue d'un autre suit son regard sans à-coups
+  const [dx, dy, dz] = direction(p.moi ? p.a : S.viseA, p.moi ? p.pitch : S.viseP), dist = p.plane ? 9.5 : 6.2, cx0 = -cos(p.a), cz0 = sin(p.a), toit = Monde.bateau ? plafondNef(p.x, p.y, p.z, 2.6) : null, oy = toit === null ? p.y + 1.95 : min(p.y + 1.95, toit - .42), ty = min(p.y + 1.65, oy); let e = 0;
   for (let l = .15; l <= .91 && !encombre(p.x + cx0 * l, oy, p.z + cz0 * l, maison) && !plancheEntre(p.x, oy, p.z, p.x + cx0 * (l + .2), oy, p.z + cz0 * (l + .2)); l += .15) e = l;
   S.epaule = S.epaule === undefined || e < S.epaule ? e : S.epaule + (e - S.epaule) * min(1, dt * 6); const ox = p.x + cx0 * S.epaule, oz = p.z + cz0 * S.epaule;
   const place = d => { const x = ox - dx * d, z = oz - dz * d; return [x, max(oy - dy * d + .3 * min(1, d / 2), hauteur(x, z) + .4), z]; }; let k = 0;
   for (let d = .2; d <= dist + .01; d += .2) { const [x, y, z] = place(d), [x2, y2, z2] = place(d + .3); if (encombre(x, y, z, maison) || plancheEntre(ox, oy, oz, x2, y2, z2)) break; if (!plancheEntre(p.x, ty, p.z, x, y, z) && voitTete(p, x, y, z, ty, maison)) k = d; }
   S.cam = !(S.cam >= 0) || k < S.cam ? k : S.cam + (k - S.cam) * min(1, dt * 5);
   camera.position.set(...place(S.cam)); camera.lookAt(ox + dx * 30, oy + dy * 30 + .3, oz + dz * 30); p.modele.visible = S.cam > 1.3;
-  const but = p.lunette > 0 && p.vivant ? 1 : 0, z0 = S.zoom || 0; S.zoom = abs(but - z0) < .02 ? but : z0 + (but - z0) * min(1, dt * 14); if (S.zoom !== S.zoomMis) { S.zoomMis = S.zoom; const f = champ(); camera.fov = f + ((ARMES[p.choix].zoom || f) - f) * S.zoom; camera.updateProjectionMatrix(); $('lunette').hidden = S.zoom < .5; $('hud').classList.toggle('zoom', S.zoom >= .5); }
+  const but = auZoom(p) && ARMES[p.choix].zoom && p.vivant ? 1 : 0, z0 = S.zoom || 0; S.zoom = abs(but - z0) < .02 ? but : z0 + (but - z0) * min(1, dt * 14); if (S.zoom !== S.zoomMis) { S.zoomMis = S.zoom; const f = champ(); camera.fov = f + ((ARMES[p.choix].zoom || f) - f) * S.zoom; camera.updateProjectionMatrix(); $('lunette').hidden = S.zoom < .5; $('hud').classList.toggle('zoom', S.zoom >= .5); }
   if (S.zoom > .5) { camera.position.set(p.x + dx * .3, p.y + 1.62, p.z + dz * .3); camera.lookAt(p.x + dx * 30, p.y + 1.62 + dy * 30, p.z + dz * 30); p.modele.visible = false; } if (S.tremble > 0) { S.tremble = max(0, S.tremble - dt); const k = min(1, S.tremble) * .22; camera.position.x += hasard(-k, k); camera.position.y += hasard(-k, k); camera.position.z += hasard(-k, k); } centreOmbre(p.x + dx * 12, p.y, p.z + dz * 12);
 }
 const VOISINS = [[0, 0, 0], [.3, 0, 0], [-.3, 0, 0], [0, 0, .3], [0, 0, -.3], [0, .3, 0], [0, -.3, 0]];
@@ -1052,8 +1055,8 @@ const ecran = (x, y, z) => { v2.set(x, y, z).project(camera); return v2.z < 1 ? 
 function choisitArme(a) { // au doigt ou au clavier
   S.moi.choix = a; armesHud(); const q = poids(a); const zoom = ARMES[a].zoom; message(zoom ? 'Garde le doigt sur « tirer » pour zoomer, relâche pour tirer.' : ARMES[a].nom + (q ? ` : ${q}, tu cours ${q === 'légère' ? 'plus' : 'moins'} vite` : ''), zoom ? 3.4 : q ? 2.4 : 1.4);
 }
-function armesHud() {
-  $('armes').replaceChildren(...S.moi.armes.map(a => { const b = document.createElement('button'); b.className = a === S.moi.choix ? 'pris' : ''; b.setAttribute('aria-label', ARMES[a].nom); const im = new Image(); im.src = vignettes[a]; im.alt = ''; b.append(im); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); choisitArme(a); }); return b; }));
+function armesHud(L = S.moi.armes, choix = S.moi.choix) {
+  $('armes').replaceChildren(...L.map(a => { const b = document.createElement('button'); b.className = a === choix ? 'pris' : ''; b.setAttribute('aria-label', ARMES[a].nom); const im = new Image(); im.src = vignettes[a]; im.alt = ''; b.append(im); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); choisitArme(a); }); return b; }));
 }
 let ech = 1; const carte = $('carte'), cx = carte.getContext('2d'), fond = document.createElement('canvas'); fond.width = fond.height = carte.width; const CW = carte.width, sx = x => CW / 2 - x * ech, sy = z => CW / 2 - (Monde.bateau ? z - 5 : z) * ech;
 function dessineFond() {
@@ -1076,13 +1079,13 @@ function dessineCarte() {
 }
 let tHud = 0;
 function majHud(dt) {
-  const p = S.moi; if (!p) return;
+  let p = S.moi; if (!p) return;
   for (const c of chiffres) { if (c.t <= 0) continue; c.t -= dt; c.y += dt * 1.4; const e = ecran(c.x, c.y, c.z); c.e.style.opacity = c.t > 0 && e ? min(1, c.t * 3) : 0; if (e) c.e.style.transform = `translate(${e[0]}px,${e[1]}px) translate(-50%,-50%)`; }
   const e = p.cible && p.vivant && p.cible.vivant ? ecran(p.cible.x, p.cible.y + 2.5, p.cible.z) : null; $('cible').style.opacity = e ? 1 : 0;
   if (e) { $('cible').style.transform = `translate(${e[0]}px,${e[1]}px) translate(-50%,-100%)`; $('cible-nom').textContent = p.cible.nom + (S.course || p.cible.humain ? '' : ' · ' + p.cible.car.nom); $('cible-pv').style.width = p.cible.pv + '%'; } $('viseur').classList.toggle('sur', !!e);
   if (S.fleche && (S.fleche.t -= dt) > 0) { const a = ecart(Math.atan2(S.fleche.par.x - p.x, S.fleche.par.z - p.z), p.a); $('danger').style.opacity = min(1, S.fleche.t * 2); $('danger').style.transform = `translate(-50%,-50%) rotate(${-a}rad)`; } else $('danger').style.opacity = 0;
   { const c = ARMES[p.choix].cadence, k = c > .55 ? min(1, max(0, 1 - p.recharge / c)) : 1, v = Math.round(k * 40) / 40; if (v !== S.jauge) { S.jauge = v; $('b-tir').style.setProperty('--r', v * 360 + 'deg'); $('viseur').style.setProperty('--r', v * 360 + 'deg'); $('b-tir').classList.toggle('charge', v < 1); $('viseur').classList.toggle('charge', v < 1); } }
-  if ((tHud -= dt) > 0) return; tHud = .12; $('rouge').style.opacity = (horsZone(p) || p.feu > S.temps) && p.vivant ? .55 : 0;
+  if ((tHud -= dt) > 0) return; tHud = .12; if (S.vue && !S.moi.vivant) { p = S.vue; const L = p.distant ? [p.choix] : p.armes, cle = L.join() + p.choix; $('v-points').textContent = `${p.score} au dodo`; if (cle !== S.armeVue) { S.armeVue = cle; armesHud(L, p.choix); } } $('rouge').style.opacity = (horsZone(p) || p.feu > S.temps) && p.vivant ? .55 : 0;
   $('pv').style.width = p.pv + '%'; $('bouclier').style.width = p.bouclier + '%'; $('t-pv').textContent = Math.ceil(p.pv) + (p.protec ? ` · ${PROTECTIONS[p.protec].nom}` : ''); $('t-planches').textContent = p.planches; $('score').textContent = p.score;
   if (S.course) { hudCourse(p); return; }
   $('reste').textContent = S.persos.filter(o => o.vivant).length; $('l-reste').textContent = 'en jeu';
@@ -1146,7 +1149,8 @@ function horloge(dt) {
 }
 const mesureRetard = (l, t) => { const r = max(0, S.temps - t); l.retard += (r - l.retard) * (r > l.retard ? .25 : .015); }; // monte vite, redescend lentement
 /* --- positions : 30 envois par seconde --- */
-const releve = p => [rond2(p.x), rond2(p.y), rond2(p.z), rond2(p.a), rond2(p.humain ? p.pitch : p.vise || 0), rond2(p.vy), rond2(p.mx), rond2(p.mz), (p.sol ? 1 : 0) | (p.plane ? 2 : 0) | (p.sonne > 0 ? 4 : 0) | (p.gele > 0 ? 8 : 0) | (p.envol ? 16 : 0) | (p.bloque > 0 ? 32 : 0) | (p.geste || 0) << 6, CLES_ARMES.indexOf(p.choix), Math.ceil(p.pv), Math.ceil(p.bouclier)];
+const auZoom = p => p.distant || (p.humain && !p.auto) ? p.lunette > 0 : !!(ARMES[p.choix].zoom && p.ia.cible && p.ia.cible.vivant && !p.nage && !p.grimpe && !p.plane); // un adversaire vise à la lunette dès qu'il a une cible
+const releve = p => [rond2(p.x), rond2(p.y), rond2(p.z), rond2(p.a), rond2(p.humain ? p.pitch : p.vise || 0), rond2(p.vy), rond2(p.mx), rond2(p.mz), (p.sol ? 1 : 0) | (p.plane ? 2 : 0) | (p.sonne > 0 ? 4 : 0) | (p.gele > 0 ? 8 : 0) | (p.envol ? 16 : 0) | (p.bloque > 0 ? 32 : 0) | (p.geste || 0) << 6 | (auZoom(p) ? 1024 : 0), CLES_ARMES.indexOf(p.choix), Math.ceil(p.pv), Math.ceil(p.bouclier), p.score];
 function diffuse(t) {
   if (S.etat !== 'jeu' || S.gel || S.coupe || !R.liens.length || t - (R.tEnvoi || 0) < RYTHME * 1000 - 4) return; R.tEnvoi = t;
   if (!R.hote) { if (S.moi.vivant) R.positions({ t: rond3(S.temps), m: releve(S.moi) }); return; }
@@ -1163,7 +1167,7 @@ function suitDistant(p, dt) { // un peu en retard, pour toujours avoir deux posi
   if (b && t > a.t) { const k = (t - a.t) / (b.t - a.t); if (hypot(b.x - a.x, b.y - a.y, b.z - a.z) < 7) { x += (b.x - x) * k; y += (b.y - y) * k; z += (b.z - z) * k; } an += ecart(b.a, an) * k; pi += (b.pitch - pi) * k; }
   else if (!b && t > a.t) { const k = min(t - a.t, .25); x += a.vx * k; z += a.vz * k; if (!(a.f & 1)) y = max(appui(x, y + .5, z).y, y + a.vy * k); }
   const k = hypot(x - p.x, y - p.y, z - p.z) > 7 || (a.f & 32 && !(p.bloque > 0)) ? 1 : min(1, dt * 28); p.x += (x - p.x) * k; p.y += (y - p.y) * k; p.z += (z - p.z) * k; p.a += ecart(an, p.a) * k; p.pitch += (pi - p.pitch) * k;
-  p.rx = a.vx; p.rz = a.vz; p.vy = a.vy; p.mx = a.mx; p.mz = a.mz; p.sol = !!(a.f & 1); p.plane = !!(a.f & 2); p.sonne = a.f & 4 ? .3 : 0; p.gele = a.f & 8 ? .3 : 0; p.bloque = a.f & 32 ? .3 : 0; p.geste = a.f >> 6 & 15;
+  p.rx = a.vx; p.rz = a.vz; p.vy = a.vy; p.mx = a.mx; p.mz = a.mz; p.sol = !!(a.f & 1); p.plane = !!(a.f & 2); p.sonne = a.f & 4 ? .3 : 0; p.gele = a.f & 8 ? .3 : 0; p.bloque = a.f & 32 ? .3 : 0; p.geste = a.f >> 6 & 15; p.lunette = a.f & 1024 ? 1 : 0;
   const envol = !!(a.f & 16); if (envol && !p.envol) { const c = Monde.rebonds.find(c => hypot(c.x - p.x, c.z - p.z) < c.R + 1.5); if (c) c.anim = 1; } p.envol = envol; if (p.gele && Math.random() < dt * 9) eclat(p.x, p.y + 1, p.z, '#dff6ff', 1, 2, .12, .5);
 }
 /* --- messages reçus --- */
@@ -1195,7 +1199,7 @@ const VERS_INVITE = {
   etat(l, d) {
     if (S.etat !== 'jeu' || !S.moi || S.gel || !fini(d.t)) return; const e = d.t - performance.now() / 1000; l.decalage = l.decalage === undefined ? e : max(l.decalage, e); mesureRetard(l, d.t); S.limite = d.l; if (S.nau && fini(d.n)) S.nau.recu = d.n;
     if (d.z) { const z = S.zone, avant = z.attente; [z.x, z.z, z.r, z.phase, z.attente, z.t, z.nx, z.nz, z.nr] = d.z; z.attente = !!z.attente; if (avant && !z.attente) { annonce('La zone rétrécit !'); Sons.joue('zone'); } }
-    d.p.forEach((m, i) => { const p = S.persos[i]; if (!p || !m || !p.vivant) return; if (m[10] + m[11] < p.pv + p.bouclier) p.flash = .15; p.pv = m[10]; p.bouclier = m[11]; if (!p.moi) { note(p, d.t, m); p.choix = CLES_ARMES[m[9]] || p.choix; } });
+    d.p.forEach((m, i) => { const p = S.persos[i]; if (!p || !m || !p.vivant) return; if (m[10] + m[11] < p.pv + p.bouclier) p.flash = .15; p.pv = m[10]; p.bouclier = m[11]; if (!p.moi && fini(m[12])) p.score = m[12]; if (!p.moi) { note(p, d.t, m); p.choix = CLES_ARMES[m[9]] || p.choix; } });
   },
   moi(l, armes, planches, score, coffres, prise) { const p = S.moi; if (!p) return; const avant = p.armes.join() + p.choix; Object.assign(p, { armes, planches, score, coffres }); if (prise) p.choix = prise; if (!armes.includes(p.choix)) p.choix = armes[0]; if (avant !== armes.join() + p.choix) armesHud(); },
   dis(l, texte, d) { message(texte, d); }, annonce(l, texte) { annonce(texte); },
@@ -1219,7 +1223,7 @@ function regarde() { // celui que suit la caméra : moi, puis un autre joueur qu
   const m = S.moi; if ((!R.actif && !S.suite) || !m || m.vivant || m.fin > 0) return m; if (S.vue && S.vue.vivant) return S.vue;
   const v = S.persos.find(p => p.vivant && p.humain) || S.persos.find(p => p.vivant); if (S.vue) S.vue.modele.visible = true; if (!v) return S.vue || m; montreVue(v); return v;
 }
-function montreVue(v) { if (S.vue && S.vue !== v) S.vue.modele.visible = true; S.vue = v; S.cam = S.epaule = undefined; S.zoom = 0; $('hud').classList.add('spectateur'); $('v-nom').textContent = v.nom; $('v-fin').hidden = R.actif; }
+function montreVue(v) { if (S.vue && S.vue !== v) S.vue.modele.visible = true; S.vue = v; S.cam = S.epaule = S.viseA = undefined; S.zoom = 0; tHud = 0; S.armeVue = ''; $('hud').classList.add('spectateur'); $('v-nom').textContent = v.nom; $('v-fin').hidden = R.actif; }
 function change(sens) { // l'éliminé passe d'un joueur encore en jeu à l'autre
   const n = S.persos.length; if (S.etat !== 'jeu' || !S.vue || S.moi.vivant) return; let i = S.persos.indexOf(S.vue); for (let k = 0; k < n; k++) { i = (i + sens + n) % n; if (S.persos[i].vivant && S.persos[i].g.visible) { montreVue(S.persos[i]); return; } }
 }
