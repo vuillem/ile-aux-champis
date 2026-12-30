@@ -216,12 +216,13 @@ function batit(r, p, id) {
   r.id = id; r.pv = PV_PLANCHE; r.par = p; r.t = 0;
   r.g = new T.Group(); r.g.position.set(r.x, r.y, r.z); r.g.rotation.y = r.a;
   r.mat = toon({ vertexColors: true }); const m = new T.Mesh(r.type === 'rampe' ? geoRampe : geoPlat, r.mat); m.castShadow = m.receiveShadow = true; r.g.add(m);
-  const h = r.y - (Monde.bateau ? appui(r.x, r.y - .3, r.z).y : hauteur(r.x, r.z)) + (r.type === 'rampe' ? MONTEE / 2 : 0) - .2; if (h > .6 && h < 30) { const t = new T.Mesh(geoTige, matCouleurs), haut = (r.type === 'rampe' ? MONTEE / 2 : 0) - .2; t.scale.set(1.35, h, 1.35); t.position.y = haut - h; t.castShadow = true; r.g.add(t); r.poteau = { m: t, pv: PV_POTEAU, bas: r.y + haut - h, haut: r.y + haut }; }
+  const sous = Monde.bateau ? appui(r.x, r.y - .3, r.z) : null, ys = sous ? sous.y : hauteur(r.x, r.z); if (sous && sous.objet) { if (sous.objet.mat && sous.objet.mat.blocs) r.surMat = sous.objet.mat; else if (sous.objet.type) r.sur = sous.objet; } // ce qui la porte : un mât ou une autre planche
+  const h = r.y - ys + (r.type === 'rampe' ? MONTEE / 2 : 0) - .2; if (h > .6 && h < 30) { const t = new T.Mesh(geoTige, matCouleurs), haut = (r.type === 'rampe' ? MONTEE / 2 : 0) - .2; t.scale.set(1.35, h, 1.35); t.position.y = haut - h; t.castShadow = true; r.g.add(t); r.poteau = { m: t, pv: PV_POTEAU, bas: r.y + haut - h, haut: r.y + haut }; }
   scene.add(r.g); Monde.constructions.push(r); if (Monde.constructions.length > 170) detruit(Monde.constructions[0]);
   if (!p.sol && !p.distant) { const h = dessusConstruction(r, p.x, p.z); if (h !== null && p.y > h - 2.2 && p.y < h + .3) { p.vy = 0; p.y = h + .02; } }
   Sons.joue('pose', attenue(p)); eclat(r.x, r.y + .5, r.z, ['#eeb673', '#fff3d6'], 6, 3);
 }
-function detruit(c) { const i = Monde.constructions.indexOf(c); if (i < 0) return; if (c.casseur) for (const p of S.persos) if (p !== c.casseur && (p.support === c || (!p.sol && p.derniere === c && S.temps - p.tDerniere < .6))) p.effondre = c.casseur; Monde.constructions.splice(i, 1); scene.remove(c.g); c.mat.dispose(); for (const o of Monde.constructions) if (o.base === c) { o.chute = .16; o.casseur = o.casseur || c.casseur; } /* ce qui repose dessus s'écroule */ eclat(c.x, c.y + 1, c.z, ['#e0a05c', '#b06a34'], 14, 5, .22); Sons.joue('casse', attenue(c)); }
+function detruit(c) { const i = Monde.constructions.indexOf(c); if (i < 0) return; if (c.casseur) for (const p of S.persos) if (p !== c.casseur && (p.support === c || (!p.sol && p.derniere === c && S.temps - p.tDerniere < .6))) p.effondre = c.casseur; Monde.constructions.splice(i, 1); scene.remove(c.g); c.mat.dispose(); for (const o of Monde.constructions) if (o.base === c || o.sur === c) { o.chute = .16; o.casseur = o.casseur || c.casseur; } /* ce qui repose dessus s'écroule */ eclat(c.x, c.y + 1, c.z, ['#e0a05c', '#b06a34'], 14, 5, .22); Sons.joue('casse', attenue(c)); }
 
 /* ---------- état d'une partie ---------- */
 const R = Reseau;
@@ -399,7 +400,8 @@ function nageVers(p, eau, dt) { // vitesse verticale du nageur
 /* ---------- le naufrage ---------- */
 function prepareNaufrage(sens) {
   S.nau = { sens, av: 0, recu: 0, abattus: 0, choc: false, alerteDite: false, fini: false, tBoum: 1, nb: 0 }; S.dejaGrimpe = S.dejaNage = false; Object.assign(S.zone, { r: 9999, nr: 9999, nx: 0, nz: 0, x: 0, z: 0, ox: 0, oz: 0, or: 9999, attente: true, t: 999 }); Monde.eauP = plansEau(0, sens); majMer(0, [sens * 60, 260]);
-  for (const m of Monde.mats) { Object.assign(m, { pv: PV_MAT, mort: false, t: 0, cote: 0, dit: false }); for (const b of m.blocs) b.mort = false; m.g.visible = true; m.g.rotation.set(0, 0, 0); m.g.position.y = m.y; }
+  for (const m of Monde.mats) { Object.assign(m, { pv: PV_MAT, mort: false, t: 0, cote: 0, dit: false }); for (const b of m.blocs) b.mort = false; m.g.visible = true; m.g.rotation.set(0, 0, 0); m.g.position.set(m.x, m.y, m.z); }
+  for (const o of Monde.guirlandes) { o.t = 0; o.m.visible = true; o.m.position.y = 0; }
 }
 function majNaufrage(dt) { // l'hôte fait avancer le naufrage ; les invités suivent
   const N = S.nau; if (!N) return; const t = S.temps;
@@ -411,6 +413,7 @@ function majNaufrage(dt) { // l'hôte fait avancer le naufrage ; les invités su
   if (!N.sombre && N.av > 1.002) { N.sombre = true; annonce('Le bateau disparaît !'); Sons.joue('iceberg'); }
   if (!N.fini && N.av >= .995) { N.fini = true; annonce('Attention, ça explose partout !'); Sons.joue('zone'); }
   for (const m of Monde.mats) if (m.mort && m.g.visible) majMat(m, dt);
+  for (const o of Monde.guirlandes) if (o.m.visible && o.mats.some(k => Monde.mats[k].mort)) { o.t += dt; o.m.position.y = -11 * o.t * o.t; if (o.t > 1.05) o.m.visible = false; } // les fanions accrochés à un mât tombent avec lui
   const boum = N.choc && t > HEURE_CHOC + HEURE_BOUM; if (boum && !N.boumDit) { N.boumDit = true; annonce('Ça explose à l\'arrière !'); Sons.joue('zone'); }
   majFeux(dt); if (invite() || !boum || S.finie) return;
   if (!N.fini) { // pendant le naufrage : la plateforme arrière d'abord, puis le reste du bateau
@@ -430,7 +433,8 @@ function abimeMat(m, d, par) { if (m.mort) return; if (invite()) { R.tous('mat',
 function useMat(m, pv, cote, par) {
   if (m.mort) return; m.pv = pv; m.g.rotation.z = hasard(-.006, .006); if (!m.dit && pv < PV_MAT / 2) { m.dit = true; Sons.joue('craque', attenue(m) * .7); eclat(m.x, m.y + 2, m.z, ['#d79a5c', '#a96b35'], 12, 5, .2); if (S.moi && hypot(S.moi.x - m.x, S.moi.z - m.z) < 25) message('Le mât craque !'); }
   if (pv > 0) return; m.mort = true; m.t = 0; m.cote = cote || 1; m.par = par; for (const b of m.blocs) b.mort = true; for (const p of S.persos) if (p.vivant && ((p.grimpe && p.grimpe.mat === m) || (p.support && p.support.mat === m))) { p.effondre = par && par !== p ? par : null; p.grimpe = null; }
-  for (const c of S.coffres) if (c.y > m.y + 5 && hypot(c.x - m.x, c.z - m.z) < 5) c.chute = true; // le coffre de la hune tombe sur le pont
+  for (const c of S.coffres) if (c.y > m.y + 5 && hypot(c.x - m.x, c.z - m.z) < 5) c.chute = true; // le coffre de la hune tombe sur le pont, même ouvert
+  for (const c of Monde.constructions) if (c.surMat === m) { c.chute = c.bascule = .35; c.casseur = par; } // et les planches qui s'appuyaient dessus
   S.nau.abattus++; if (!invite() && S.nau.choc) S.nau.av = min(1, S.nau.av + MAT_AVANCE); annonce('Un mât tombe ! Ça coule plus vite !'); Sons.joue('craque'); eclat(m.x, m.y + 1.5, m.z, ['#d79a5c', '#a96b35', '#fff0d2'], 22, 7, .28, .9);
 }
 function majMat(m, dt) { // il bascule sur le côté, écrase ce qui est dessous, puis part à la mer
@@ -451,10 +455,11 @@ function detone(x, y, z) {
 }
 function feuPartout(x, y, z, vie) { if (S.feux.length >= MAX_FEUX) return; R.tous('feu', rond2(x), rond2(y), rond2(z), rond2(vie)); allume(x, y, z, vie); }
 function allume(x, y, z, vie) { S.feux.push({ x, y, z, t: 0, vie, r: .3, seme: hasard(3.5, 6) }); } // dessiné par feu.js
+const descend = (o, dt) => { const s = appui(o.x, o.y + .5, o.z).y; if (o.y > s + .02) o.y = max(s, o.y - 9 * dt); }; // si ce qui le portait a cédé, le feu tombe aussi
 function majFeux(dt) {
-  for (let i = S.alertes.length - 1; i >= 0; i--) { const o = S.alertes[i]; o.t -= dt; const k = max(0, o.t / 1.7); o.g.scale.set(RAYON_BOUM * (.35 + .65 * k), 1, RAYON_BOUM * (.35 + .65 * k)); o.g.visible = o.t % .24 > .06; if (o.t <= 0) { scene.remove(o.g); S.alertes.splice(i, 1); if (!invite()) detone(o.x, o.y, o.z); } }
+  for (let i = S.alertes.length - 1; i >= 0; i--) { const o = S.alertes[i]; o.t -= dt; descend(o, dt); o.g.position.y = o.y + .12; const k = max(0, o.t / 1.7); o.g.scale.set(RAYON_BOUM * (.35 + .65 * k), 1, RAYON_BOUM * (.35 + .65 * k)); o.g.visible = o.t % .24 > .06; if (o.t <= 0) { scene.remove(o.g); S.alertes.splice(i, 1); if (!invite()) detone(o.x, o.y, o.z); } }
   for (let i = S.feux.length - 1; i >= 0; i--) {
-    const o = S.feux[i]; o.t += dt; const reste = o.vie - o.t; o.r = min(2.3, .6 + o.t * .5) * min(1, max(.1, reste / 2));
+    const o = S.feux[i]; o.t += dt; descend(o, dt); const reste = o.vie - o.t; o.r = min(2.3, .6 + o.t * .5) * min(1, max(.1, reste / 2));
     if (reste <= 0 || eauEn(o.x, o.y + .5, o.z) > o.y + .3) { S.feux.splice(i, 1); continue; } if (invite()) continue;
     if ((o.seme -= dt) <= 0) { o.seme = hasard(5, 9); const a = Math.random() * 6.283, x = o.x + sin(a) * 2.8, z = o.z + cos(a) * 2.8, y = appui(x, o.y + .6, z).y; if (abs(y - o.y) < .7 && !solide(x, y + .8, z) && dedansNef(x, z, 1) && traitLibre(o.x, o.y + 1, o.z, x, y + 1, z) && !S.feux.some(q => abs(q.y - y) < 2 && hypot(q.x - x, q.z - z) < 2)) feuPartout(x, y, z, hasard(10, 17)); } // le feu gagne du terrain
     for (const p of S.persos) if (p.vivant && !p.plane && !(p.feu > S.temps) && hypot(p.x - o.x, p.z - o.z) < o.r + .25 && p.y > o.y - .6 && p.y < o.y + 1.5) { p.feu = S.temps + .5; p.cause = 'feu'; blesse(p, BRULURE[S.cle] * .5, null); eclat(p.x, p.y + .8, p.z, ['#ff6a2a', '#ffd23c'], 4, 3, .14); }
@@ -616,8 +621,8 @@ const geoMine = fusion([P(TUBE, '#fff3d6', 0, .07, 0, .13, .14, .13), P(BOULE, '
 function montreMine(id, x, y, z, par) { const g = new T.Group(), m = new T.Mesh(geoMine, matCouleurs), v = new T.Mesh(geoTemoin, new T.MeshBasicMaterial({ color: '#ff2a1a' })); v.position.y = .33; g.add(m, v); g.position.set(x, y, z); scene.add(g); S.mines.push({ id, x, y, z, par, g, v, t: 0 }); Sons.joue('pose', attenue({ x, z }) * .6); }
 function oteMine(id, noyee) { const i = S.mines.findIndex(m => m.id === id); if (i < 0) return; const m = S.mines[i]; scene.remove(m.g); S.mines.splice(i, 1); if (!noyee) { eclat(m.x, m.y + .6, m.z, ['#ff6a2a', '#ffd23c', '#fff3d6', '#d94a3a'], 26, 8, .3, .7); Sons.joue('boum', attenue(m) * .7); S.tremble = max(S.tremble || 0, .35 * attenue(m)); } }
 function majMines(dt) {
-  for (const m of S.mines.slice()) { m.t += dt; m.v.visible = m.t < ARME_MINE_SOI ? m.t % .2 < .1 : m.t % 1.1 < .16; if (invite()) continue;
-    const s = appui(m.x, m.y + .4, m.z).y; if (m.y > s + .02) { m.y = max(s, m.y - 9 * dt); m.g.position.y = m.y; } if (Monde.bateau && eauEn(m.x, m.y + .5, m.z) > m.y + .4) { oteMine(m.id, true); if (R.hote) R.tous('minee', m.id, 1); continue; }
+  for (const m of S.mines.slice()) { m.t += dt; m.v.visible = m.t < ARME_MINE_SOI ? m.t % .2 < .1 : m.t % 1.1 < .16; const s = appui(m.x, m.y + .4, m.z).y; if (m.y > s + .02) { m.y = max(s, m.y - 9 * dt); m.g.position.y = m.y; } if (invite()) continue;
+    if (Monde.bateau && eauEn(m.x, m.y + .5, m.z) > m.y + .4) { oteMine(m.id, true); if (R.hote) R.tous('minee', m.id, 1); continue; }
     if (Monde.bateau && S.feux.some(f => hypot(f.x - m.x, f.y - m.y, f.z - m.z) < 1.6)) { sauteMine(m, null); continue; }
     if (m.t > ARME_MINE && S.persos.some(p => (p !== m.par || m.t > ARME_MINE_SOI) && p.vivant && !p.plane && abs(p.y - m.y) < 1.8 && hypot(p.x - m.x, p.z - m.z) < FROLE_MINE)) sauteMine(m, m.par);
   }
@@ -770,8 +775,8 @@ function ouvre(c, p) {
 }
 function majCoffres(dt) {
   for (const c of S.coffres) {
-    c.t += dt;
-    if (!c.ouvert) { if (c.sac) { c.g.children[0].position.y = .15 + sin(c.t * 4) * .1; tombe(c, dt); } else if (c.chute) tombe(c, dt); if (!invite()) for (const p of S.persos) if (p.vivant && !p.plane && abs(p.x - c.x) < 2 && abs(p.z - c.z) < 2 && abs(p.y - c.y) < 2 && (c.t > .6 || !c.sac) && coffrePermis(c, p)) { ouvre(c, p); c.t = 0; break; } }
+    c.t += dt; if (c.chute) tombe(c, dt);
+    if (!c.ouvert) { if (c.sac) { c.g.children[0].position.y = .15 + sin(c.t * 4) * .1; tombe(c, dt); } if (!invite()) for (const p of S.persos) if (p.vivant && !p.plane && abs(p.x - c.x) < 2 && abs(p.z - c.z) < 2 && abs(p.y - c.y) < 2 && (c.t > .6 || !c.sac) && coffrePermis(c, p)) { ouvre(c, p); c.t = 0; break; } }
     else if (c.c) c.c.rotation.x = -min(1.9, c.t * 7); else c.g.visible = false;
   }
 }
