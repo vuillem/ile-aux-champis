@@ -228,7 +228,7 @@ mur.frustumCulled = false; mur.visible = false; scene.add(mur);
 function nettoie() {
   for (const p of S.persos) { scene.remove(p.g); if (p.bulle) scene.remove(p.bulle); }
   for (const c of S.coffres) scene.remove(c.g); for (const o of S.butins) scene.remove(o.g); for (const t of S.tirs) scene.remove(t.m); for (const c of Monde.constructions) { scene.remove(c.g); c.mat.dispose(); }
-  for (const o of S.feux) scene.remove(o.g); for (const o of S.alertes) scene.remove(o.g); S.feux = []; S.alertes = [];
+  for (const o of S.alertes) scene.remove(o.g); S.feux = []; S.alertes = [];
   S.persos = []; S.coffres = []; S.butins = []; S.tirs = []; Monde.constructions.length = 0; S.vue = null; S.suite = false; S.tSuite = 0; S.bilan = null; S.nButin = S.nPlanche = S.nTir = 0;
 }
 function nouvellePartie() {
@@ -424,7 +424,7 @@ function majMat(m, dt) { // il bascule sur le côté, écrase ce qui est dessous
   if (m.t > 3.4) { m.g.position.x += m.cote * dt * 9; m.g.position.y -= dt * 4; } if (m.t > 7) { m.g.visible = false; m.g.position.x = m.x; }
 }
 /* explosions et feu */
-const geoFlamme = fusion([[0, 0, 1], [.75, .3, .62], [-.7, .35, .68], [.25, -.75, .58], [-.4, -.65, .5]].flatMap(([x, z, e]) => [P(CONE, '#ff6a2a', x, e * 1.1, z, .62 * e, 2.2 * e, .62 * e), P(CONE, '#ffb52e', x, e * .72, z, .72 * e, 1.44 * e, .72 * e), P(CONE, '#ffe46b', x, e * .4, z, .8 * e, .8 * e, .8 * e)])), matFlamme = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .92 }), geoBraise = new T.CylinderGeometry(1, 1, .05, 22), matBraise = new T.MeshBasicMaterial({ color: '#ff8a2a', transparent: true, opacity: .4, depthWrite: false }), geoAlerte = new T.RingGeometry(.82, 1, 36).rotateX(-PI / 2), RAYON_BOUM = 5.5, MAX_FEUX = 30;
+const geoBraise = new T.CylinderGeometry(1, 1, .05, 22), matBraise = new T.MeshBasicMaterial({ color: '#ff8a2a', transparent: true, opacity: .4, depthWrite: false }), geoAlerte = new T.RingGeometry(.82, 1, 36).rotateX(-PI / 2), RAYON_BOUM = 5.5, MAX_FEUX = 30;
 function montreAlerte(x, y, z) { const g = new T.Group(), m = new T.Mesh(geoAlerte, new T.MeshBasicMaterial({ color: '#ff3b2a', transparent: true, opacity: .85, side: T.DoubleSide, depthWrite: false })), f = new T.Mesh(geoBraise, matBraise); g.add(m, f); g.position.set(x, y + .12, z); scene.add(g); const o = { x, y, z, g, m, t: 1.7, bip: 0 }; S.alertes.push(o); Sons.joue('meche', attenue(o)); }
 function montreDetone(x, y, z) { const o = { x, z }; eclat(x, y + 1, z, ['#ffd23c', '#ff6a2a', '#fff3d6', '#5b4a45'], 34, 10, .42, .9); Sons.joue('boum', max(.12, attenue(o))); S.tremble = max(S.tremble, .7 * attenue(o)); }
 function detone(x, y, z) {
@@ -434,12 +434,12 @@ function detone(x, y, z) {
   for (const c of Monde.constructions.slice()) { const d = loinDe(c, x, y + .5, z); if (d < 4.5) abime(c, d < 3 ? PV_PLANCHE : 25, null); } feuPartout(x, y, z, hasard(16, 24));
 }
 function feuPartout(x, y, z, vie) { if (S.feux.length >= MAX_FEUX) return; R.tous('feu', rond2(x), rond2(y), rond2(z), rond2(vie)); allume(x, y, z, vie); }
-function allume(x, y, z, vie) { const g = new T.Group(), m = new T.Mesh(geoFlamme, matFlamme), f = new T.Mesh(geoBraise, matBraise); g.add(m, f); g.position.set(x, y + .04, z); scene.add(g); S.feux.push({ x, y, z, g, m, f, t: 0, vie, r: .6, seme: hasard(3.5, 6) }); }
+function allume(x, y, z, vie) { S.feux.push({ x, y, z, t: 0, vie, r: .3, seme: hasard(3.5, 6) }); } // dessiné par feu.js
 function majFeux(dt) {
   for (let i = S.alertes.length - 1; i >= 0; i--) { const o = S.alertes[i]; o.t -= dt; const k = max(0, o.t / 1.7); o.g.scale.set(RAYON_BOUM * (.35 + .65 * k), 1, RAYON_BOUM * (.35 + .65 * k)); o.g.visible = o.t % .24 > .06; if (o.t <= 0) { scene.remove(o.g); S.alertes.splice(i, 1); if (!invite()) detone(o.x, o.y, o.z); } }
   for (let i = S.feux.length - 1; i >= 0; i--) {
-    const o = S.feux[i]; o.t += dt; const reste = o.vie - o.t; o.r = min(2.3, .6 + o.t * .5) * min(1, max(.1, reste / 2)); const w = 1 + sin(o.t * 11 + i) * .12; o.m.scale.set(o.r * .75, (.6 + o.r * .45) * w, o.r * .75); o.m.rotation.y = sin(o.t * 2 + i) * .4; o.f.scale.set(o.r, 1, o.r); if (Math.random() < dt * 1.5) eclat(o.x + hasard(-1, 1), o.y + 1.4, o.z + hasard(-1, 1), ['#ffd23c', '#ff6a2a'], 1, 2, .12, .8);
-    if (reste <= 0 || eauEn(o.x, o.y + .5, o.z) > o.y + .3) { scene.remove(o.g); S.feux.splice(i, 1); continue; } if (invite()) continue;
+    const o = S.feux[i]; o.t += dt; const reste = o.vie - o.t; o.r = min(2.3, .6 + o.t * .5) * min(1, max(.1, reste / 2));
+    if (reste <= 0 || eauEn(o.x, o.y + .5, o.z) > o.y + .3) { S.feux.splice(i, 1); continue; } if (invite()) continue;
     if ((o.seme -= dt) <= 0) { o.seme = hasard(5, 9); const a = Math.random() * 6.283, x = o.x + sin(a) * 2.8, z = o.z + cos(a) * 2.8, y = appui(x, o.y + .6, z).y; if (abs(y - o.y) < .7 && !solide(x, y + .8, z) && dedansNef(x, z, 1) && traitLibre(o.x, o.y + 1, o.z, x, y + 1, z) && !S.feux.some(q => abs(q.y - y) < 2 && hypot(q.x - x, q.z - z) < 2)) feuPartout(x, y, z, hasard(10, 17)); } // le feu gagne du terrain
     for (const p of S.persos) if (p.vivant && !p.plane && !(p.feu > S.temps) && hypot(p.x - o.x, p.z - o.z) < o.r + .25 && p.y > o.y - .6 && p.y < o.y + 1.5) { p.feu = S.temps + .5; p.cause = 'feu'; blesse(p, BRULURE[S.cle] * .5, null); eclat(p.x, p.y + .8, p.z, ['#ff6a2a', '#ffd23c'], 4, 3, .14); }
   }
@@ -1348,7 +1348,7 @@ function dessine(dt, t) {
   majParticules(S.etat === 'pause' ? 0 : dt); placeCamera(dt, t); if (S.etat === 'jeu') majHud(dt);
   ciel.position.copy(camera.position); nuages.rotation.set(0, t * .004, 0); ciel.quaternion.identity(); if (Monde.bateau && S.etat !== 'menu') { ciel.quaternion.setFromUnitVectors(v2.set(0, 1, 0), camera.up); nuages.quaternion.premultiply(ciel.quaternion); } if (Monde.bateau) { const c = camera.position, sous = S.etat === 'jeu' && eauEn(c.x, c.y, c.z) > c.y; if (sous !== S.sous) { S.sous = sous; $('noye').style.opacity = sous ? 1 : 0; ciel.visible = nuages.visible = !sous; const [k, a, f] = sous ? ['#2f9fb8', 2, 70] : Monde.brouillard; scene.fog.color.set(k); scene.fog.near = a; scene.fog.far = f; scene.background.set(k); } if (S.etat === 'menu') { if (Monde.eauP.a) Monde.eauP = plansEau(0, 1); majMer(dt); } } spores.position.set(camera.position.x, max(hauteur(camera.position.x, camera.position.z), camera.position.y - 9) + sin(t * .5), camera.position.z); spores.rotation.y = t * .03;
   if (Monde.id === 'ile') Monde.eau.position.y = .35 + sin(t * .8) * .08; if (S.zone && mur.visible) { mur.position.set(S.zone.x, 40, S.zone.z); mur.scale.set(max(.01, S.zone.r), 1, max(.01, S.zone.r)); mur.material.uniforms.t.value = t; }
-  rendu.render(scene, camera);
+  Feu.dessine(S.etat === 'menu' ? [] : S.feux || [], scene, camera, S.temps || 0); rendu.render(scene, camera);
 }
 entree.apercu = 0; photographie(ORDRE_ARMES.map(a => { const g = new T.Group(), m = new T.Mesh(geoArmes[a], matDouble), b = new T.Box3().setFromBufferAttribute(geoArmes[a].attributes.position), c = b.getCenter(new T.Vector3()), l = b.getSize(new T.Vector3()); m.position.copy(c).negate(); g.add(m); g.rotation.set(.18, PI / 2 + .35, 0, 'XYZ'); return [a, g, max(l.y, l.z) * 2.15 + .25, 0]; }));
 changeCarte(garde.carte); vitrine(true); affNiveau(); $('jouer').disabled = false; $('jouer').textContent = 'Jouer'; if (S.invitation) { accueil('Touche Rejoindre pour entrer dans la partie.'); $('p-saisie').value = S.invitation; } requestAnimationFrame(image);

@@ -47,6 +47,7 @@ Aucune installation : servir le dossier tel quel (GitHub Pages, par exemple).
 - `monde.js` : collisions, formes communes et carte de l'île
 - `cartes.js` : choix de la carte, course, maison géante, place des coffres
 - `bateau.js` : le bateau, la mer, et les trajets des adversaires à travers les étages. Durées et dégâts du naufrage sont en haut de `jeu.js`.
+- `feu.js` : flammes, fumée, étincelles et lueur au sol, dessinées par la carte graphique en un seul appel.
 - `personnages.js` : tenues, armes-jouets, animation
 - `sons.js` : effets sonores synthétisés
 - `essai.html` et `essai.js` : essai de connexion entre appareils (mêmes services extérieurs que le jeu à plusieurs)
