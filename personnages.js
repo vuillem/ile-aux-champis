@@ -181,13 +181,29 @@ Object.assign(geoArmes, { // armes de la boutique
   lunette: fusion([ // long canon à bouchon, avec une vraie lunette de jouet
     P(blocRond(.085, .12, .42, .03), '#8a6ad8', 0, .02, .02), P(TUBE, G1, 0, .045, .58, .028, .72, .028, PI2), P(TUBE, '#ffd23c', 0, .045, .93, .042, .06, .042, PI2), P(TUBE, '#d9a066', 0, .045, .985, .03, .06, .03, PI2), P(TUBE, '#ff8fc0', 0, .045, .42, .036, .05, .036, PI2),
     P(TUBE, G2, 0, .175, .1, .038, .34, .038, PI2), P(TUBE, G2, 0, .175, .3, .055, .08, .055, PI2), P(TUBE, '#a8f0ff', 0, .175, .342, .046, .006, .046, PI2), P(TUBE, G2, 0, .175, -.09, .048, .06, .048, PI2), ...[0, .2].map(z => P(blocRond(.03, .06, .04, .01), '#ffd23c', 0, .11, z)),
-    P(blocRond(.06, .14, .32, .03), '#c98a4b', 0, -.03, -.32, 1, 1, 1, -.16), P(blocRond(.065, .16, .03, .012), G2, 0, -.055, -.49, 1, 1, 1, -.16), P(blocRond(.055, .16, .07, .02), G2, 0, -.1, -.08, 1, 1, 1, .3), P(blocRond(.07, .06, .26, .02), '#c98a4b', 0, 0, .34)])
+    P(blocRond(.06, .14, .32, .03), '#c98a4b', 0, -.03, -.32, 1, 1, 1, -.16), P(blocRond(.065, .16, .03, .012), G2, 0, -.055, -.49, 1, 1, 1, -.16), P(blocRond(.055, .16, .07, .02), G2, 0, -.1, -.08, 1, 1, 1, .3), P(blocRond(.07, .06, .26, .02), '#c98a4b', 0, 0, .34)]),
+  epee: fusion([ // épée de bois peinte
+    P(blocRond(.035, .075, .78, .016), '#f2dfb0', 0, 0, .52), P(blocRond(.045, .03, .7, .012), '#e8b45a', 0, 0, .5), P(CONE, '#f2dfb0', 0, 0, .96, .02, .12, .042, PI2), P(blocRond(.06, .3, .06, .025), '#e0452f', 0, 0, .11), P(PETITE, '#ffd23c', .035, 0, .11, .035), P(TUBE, '#7a4a2c', 0, 0, 0, .026, .2, .026, PI2), ...[-.05, 0, .05].map(z => P(TORE(.028, .008), '#ffd23c', 0, 0, z)), P(PETITE, '#ffd23c', 0, 0, -.12, .04)]),
+  maillet: fusion([ // maillet de fête foraine
+    P(TUBE, '#c98a4b', 0, 0, .3, .028, 1, .028, PI2), P(TUBE, '#e0452f', 0, 0, .78, .17, .46, .17), P(TUBE, '#ffd23c', 0, .2, .78, .18, .05, .18), P(TUBE, '#ffd23c', 0, -.2, .78, .18, .05, .18), P(TUBE, '#fff3d6', 0, .235, .78, .14, .02, .14), P(TUBE, '#fff3d6', 0, -.235, .78, .14, .02, .14), ...[-.1, 0, .1].map(z => P(TORE(.03, .01), G2, 0, 0, z)), P(PETITE, '#ffd23c', 0, 0, -.21, .042)]),
+  fusee: fusion([ // tube d'épaule, fusée qui dépasse, lunette sur le côté
+    P(TUBE, '#54606f', 0, .1, .1, .095, 1.1, .095, PI2), P(TORE(.1, .022), '#ff5a3c', 0, .1, .65), P(new T.CylinderGeometry(.14, .09, .16, 16), '#ff5a3c', 0, .1, -.52, 1, 1, 1, -PI2), P(TUBE, '#f4f6f8', 0, .1, .68, .07, .12, .07, PI2), P(CONE, '#e0452f', 0, .1, .83, .075, .2, .075, PI2), ...[-.2, .2, .4].map(z => P(TUBE, '#ffd23c', 0, .1, z, .099, .03, .099, PI2)),
+    P(TUBE, G2, .13, .2, .16, .036, .3, .036, PI2), P(TUBE, '#a8f0ff', .13, .2, .315, .032, .008, .032, PI2), P(blocRond(.1, .03, .05, .01), G2, .07, .17, .14), P(blocRond(.05, .16, .07, .02), G2, 0, -.07, .05, 1, 1, 1, .2), P(blocRond(.05, .14, .06, .02), G2, 0, -.06, .32)]),
+  mines: fusion([ // un champignon plat à pois, avec son témoin
+    P(TUBE, '#fff3d6', 0, -.03, .06, .11, .09, .11), P(BOULE, '#d94a3a', 0, .02, .06, .2, .11, .2), ...[[0, .06], [.1, 0], [-.1, .02], [.03, .17]].map(([x, z]) => P(PETITE, '#ffffff', x, .125 - Math.abs(x) * .16 - Math.abs(z - .06) * .16, z, .034, .016, .034)), P(PETITE, '#ff2a1a', 0, .14, .06, .024), P(TUBE, G1, 0, -.08, .06, .13, .03, .13)]),
+  gaz: fusion([ // lance-gaz : bonbonne verte, tuyau et buse
+    P(CAPS(.09, .24), '#8fc43a', 0, -.02, -.12, 1, 1, 1, PI2), P(TORE(.093, .014), '#ffd23c', 0, -.02, -.02), P(TORE(.093, .014), '#ffd23c', 0, -.02, -.22), P(blocRond(.07, .1, .3, .03), '#4a5a36', 0, .06, .16), P(TUBE, G1, 0, .07, .44, .03, .36, .03, PI2), P(new T.CylinderGeometry(.085, .04, .14, 14), '#c6f04a', 0, .07, .66, 1, 1, 1, PI2), P(TUBE, G2, 0, .07, .732, .062, .004, .062, PI2), P(blocRond(.055, .16, .07, .02), G2, 0, -.06, .12, 1, 1, 1, .25), P(TUBE, '#f4f6f8', 0, .15, .1, .045, .03, .045), P(PETITE, '#e0452f', 0, .17, .1, .02), P(blocRond(.05, .1, .06, .02), G2, 0, -.02, .36)]),
+  mitrailleuse: fusion([ // plusieurs canons, chargeur rond, trépied
+    P(blocRond(.13, .16, .46, .03), '#5a6b7a', 0, .03, 0), ...[0, 1, 2, 3, 4].map(i => P(TUBE, G1, Math.sin(i * 1.2566) * .045, .05 + Math.cos(i * 1.2566) * .045, .54, .018, .66, .018, PI2)), P(TUBE, '#ffd23c', 0, .05, .38, .078, .04, .078, PI2), P(TUBE, '#ffd23c', 0, .05, .78, .078, .05, .078, PI2), P(TUBE, '#d94a3a', .13, -.03, 0, .13, .1, .13, 0, 0, PI2), P(TUBE, '#ffd23c', .19, -.03, 0, .06, .02, .06, 0, 0, PI2),
+    P(TUBE, G2, 0, .19, .04, .035, .26, .035, PI2), P(TUBE, '#a8f0ff', 0, .19, .172, .031, .006, .031, PI2), P(blocRond(.03, .07, .05, .01), G2, 0, .14, .04), ...[-1, 1].map(c => P(TUBE, G2, c * .13, -.2, .42, .016, .46, .016, .25, 0, c * .55)), P(TUBE, G2, 0, -.05, .36, .03, .16, .03), P(blocRond(.05, .15, .06, .02), G2, 0, -.1, -.1, 1, 1, 1, .25), P(blocRond(.08, .13, .18, .03), '#c98a4b', 0, 0, -.3)])
 });
-const ORDRE_ARMES = ['bulles', 'ventouses', 'confettis', 'spores', 'glace', 'arc', 'tartes', 'ballons', 'ressort', 'abeilles', 'vent', 'etoiles', 'lunette']; // toujours ajouter à la fin : les codes de sauvegarde suivent cet ordre
+const ORDRE_ARMES = ['bulles', 'ventouses', 'confettis', 'spores', 'glace', 'arc', 'tartes', 'ballons', 'ressort', 'abeilles', 'vent', 'etoiles', 'lunette', 'epee', 'maillet', 'fusee', 'mines', 'gaz', 'mitrailleuse']; // toujours ajouter à la fin : les codes de sauvegarde suivent cet ordre
 // position de l'arme et des deux mains (repère du buste)
 const TENUES_ARMES = { bulles: { a: [-.1, -.1, .27], d: [-.1, -.2, .24], g: [-.07, -.18, .46] }, spores: { a: [-.12, -.08, .24], d: [-.12, -.17, .14], g: [-.1, -.12, .52] }, tartes: { a: [-.2, .06, .12], d: [-.19, -.06, .17], g: [-.15, -.03, .4] }, arc: { a: [.08, 0, .26], d: [-.06, .02, .2], g: [.08, -.02, .47] },
   confettis: { a: [-.12, -.08, .24], d: [-.12, -.18, .17], g: [-.08, -.1, .54] }, ventouses: { a: [-.08, -.02, .28], d: [-.08, -.12, .24], g: [-.03, -.13, .27] }, glace: { a: [-.12, -.1, .24], d: [-.12, -.2, .19], g: [-.08, -.1, .5] }, ballons: { a: [-.12, -.08, .24], d: [-.12, -.18, .21], g: [-.08, -.12, .5] }, ressort: { a: [-.1, -.06, .26], d: [-.1, -.18, .23], g: [-.05, -.08, .33] }, abeilles: { a: [-.12, -.08, .24], d: [-.12, -.18, .22], g: [-.03, -.05, .4] },
-  vent: { a: [-.14, -.08, .24], d: [-.14, -.18, .22], g: [-.06, -.06, .42] }, etoiles: { a: [-.12, -.06, .26], d: [-.12, -.12, .28], g: [-.08, -.08, .5] }, lunette: { a: [-.12, -.07, .24], d: [-.12, -.17, .16], g: [-.1, -.1, .55] } };
+  vent: { a: [-.14, -.08, .24], d: [-.14, -.18, .22], g: [-.06, -.06, .42] }, etoiles: { a: [-.12, -.06, .26], d: [-.12, -.12, .28], g: [-.08, -.08, .5] }, lunette: { a: [-.12, -.07, .24], d: [-.12, -.17, .16], g: [-.1, -.1, .55] },
+  epee: { a: [-.24, -.12, .3], r: [-.95, 0, 0], d: [-.24, -.12, .3], g: [.22, -.2, .22] }, maillet: { a: [-.12, -.14, .28], r: [-1.05, .25, 0], d: [-.13, -.17, .26], g: [-.08, -.02, .38] }, fusee: { a: [-.2, .06, .12], d: [-.19, -.06, .17], g: [-.15, -.03, .43] },
+  mines: { a: [-.12, -.04, .34], d: [-.17, -.12, .34], g: [.02, -.12, .38] }, gaz: { a: [-.12, -.08, .24], d: [-.12, -.18, .32], g: [-.08, -.12, .54] }, mitrailleuse: { a: [-.12, -.08, .26], d: [-.12, -.18, .16], g: [-.09, -.1, .48] } };
 
 const BUSTE = 1.24, BAS = new T.Vector3(0, -1, 0);
 function tendBras(b, x, y, z) { // place le coude et la main sur la cible (deux segments)
@@ -211,7 +227,13 @@ function creeModele(i) {
 const geoProtections = [null,
   () => fusion([1, -1].flatMap(c => [P(BOULE, '#e0452f', c * .27, 1.4, 0, .15, .11, .16), P(BOULE, '#ffd23c', c * .3, 1.46, 0, .06, .05, .06), P(CUBE, '#7a4a2c', c * .14, 1.37, .1, .22, .04, .05, 0, 0, c * -.5)])),
   () => fusion([P(BOULE, '#3f7fd0', 0, 1.2, .01, .27, .3, .2), ...[-.13, 0, .13].map(y => P(TUBE, '#ffd23c', 0, 1.2 + y, .01, .275 - Math.abs(y) * .25, .025, .205 - Math.abs(y) * .2)), P(CUBE, '#f4f6f8', 0, 1.2, .2, .05, .34, .04)]),
-  () => fusion([P(BOULE, '#4c9a4a', 0, 1.17, -.17, .35, .4, .22), P(BOULE, '#f2dfa8', 0, 1.17, -.1, .38, .43, .1), P(BOULE, '#f2dfa8', 0, 1.17, .06, .26, .3, .15), ...[[0, 0], [.17, .13], [-.17, .13], [.17, -.13], [-.17, -.13], [0, .25], [0, -.25]].map(([x, y]) => P(BOULE, '#2f6f3a', x, 1.17 + y, -.33 + (x * x + y * y) * 1.1, .075, .075, .05))])], pretes = [];
+  () => fusion([P(BOULE, '#4c9a4a', 0, 1.17, -.17, .35, .4, .22), P(BOULE, '#f2dfa8', 0, 1.17, -.1, .38, .43, .1), P(BOULE, '#f2dfa8', 0, 1.17, .06, .26, .3, .15), ...[[0, 0], [.17, .13], [-.17, .13], [.17, -.13], [-.17, -.13], [0, .25], [0, -.25]].map(([x, y]) => P(BOULE, '#2f6f3a', x, 1.17 + y, -.33 + (x * x + y * y) * 1.1, .075, .075, .05))]),
+  () => fusion([1, -1].flatMap(c => [P(BOULE, '#3f7fd0', c * .13, .47, .06, .095, .15, .07), P(BOULE, '#ffd23c', c * .13, .47, .12, .045, .06, .025), P(blocRond(.18, .05, .2, .02), '#7a4a2c', c * .13, .36, .01)])), // genouillères et mollets
+  () => fusion([P(BOULE, '#b8c4d0', 0, 1.2, .01, .285, .33, .215), P(BOULE, '#d5dee6', 0, 1.3, .06, .23, .19, .19), P(TUBE, '#ffd23c', 0, 1, .01, .26, .04, .195), P(blocRond(.05, .3, .03, .012), '#e0452f', 0, 1.22, .25), P(blocRond(.18, .05, .03, .012), '#e0452f', 0, 1.27, .253), ...[1, -1].flatMap(c => [P(BOULE, '#b8c4d0', c * .28, 1.4, 0, .15, .12, .16), P(TORE(.12, .018), '#ffd23c', c * .28, 1.37, 0, 1, 1, 1, PI2)])])], pretes = [];
+const geoEcu = fusion([P(TUBE, '#c98a4b', 0, 0, 0, .33, .05, .33, PI2), ...[-.18, 0, .18].map(x => P(blocRond(.012, .56 - Math.abs(x), .01, .004), '#8f5a33', x, 0, .026)), P(TORE(.32, .035), '#e0452f', 0, 0, 0), P(BOULE, '#ffd23c', 0, 0, .03, .1, .1, .06), ...[0, 1, 2, 3, 4, 5].map(i => P(PETITE, '#ffd23c', Math.sin(i * 1.047) * .32, Math.cos(i * 1.047) * .32, .035, .022))]);
+function metEcu(M, oui) { // bouclier : au bras gauche avec une arme à une main, dans le dos sinon
+  if (!M.ecu) { if (!oui) return; M.ecu = new T.Mesh(geoEcu, matDouble); M.ecu.castShadow = true; M.buste.add(M.ecu); } M.ecu.visible = oui; M.pose = '';
+}
 function metProtection(M, n) {
   if (!M.protection) { if (!n) return; M.protection = new T.Mesh(undefined, matDouble); M.protection.castShadow = true; M.torse.add(M.protection); }
   M.protection.visible = !!n; if (n) M.protection.geometry = pretes[n] || (pretes[n] = geoProtections[n]());
@@ -219,7 +241,13 @@ function metProtection(M, n) {
 function poseModele(M, arme, plane) {
   const cle = plane ? 'plane' : arme; if (M.pose === cle) return; M.pose = cle; const [g, d] = M.bras; M.arme.visible = !plane;
   if (plane) { tendBras(g, .07, .62, .06); tendBras(d, -.07, .56, .06); return; }
-  const t = TENUES_ARMES[arme]; M.arme.geometry = geoArmes[arme]; M.arme.position.set(...t.a); tendBras(d, ...t.d); tendBras(g, ...t.g);
+  const t = TENUES_ARMES[arme]; M.arme.geometry = geoArmes[arme]; M.arme.position.set(...t.a); M.arme.rotation.set(...(t.r || [0, 0, 0])); tendBras(d, ...t.d); tendBras(g, ...t.g);
+  if (M.ecu && M.ecu.visible) { if (t.main1) { tendBras(g, .24, -.1, .36); M.ecu.position.set(.22, -.06, .43); M.ecu.rotation.set(0, .22, 0); } else { M.ecu.position.set(0, -.08, -.3); M.ecu.rotation.set(0, Math.PI, 0); } }
+}
+function poseCoup(M, arme, k) { // k de 0 à 1 : l'épée balaie de droite à gauche, le maillet tombe de haut en bas
+  const [g, d] = M.bras, u = k < .5 ? 1 - (1 - 2 * k) ** 2 : 1, r = Math.max(0, k * 2 - 1); M.arme.visible = true; M.pose = ''; M.arme.rotation.order = 'YXZ';
+  if (arme === 'epee') { const a = -1.5 + 2.7 * u, x = -.08 + Math.sin(a) * .3, z = .12 + Math.cos(a) * .3; M.arme.rotation.set(-.12, a, 0); M.arme.position.set(x, -.04, z); tendBras(d, x, -.04, z); M.buste.rotation.y += Math.sin(a) * .45 * (1 - r); }
+  else { const a = -2.1 + 2.5 * u, y = .02 - Math.sin(a) * .3, z = .14 + Math.cos(a) * .28; M.arme.rotation.set(a, 0, 0); M.arme.position.set(-.04, y, z); tendBras(d, -.06, y, z); tendBras(g, .02, y - Math.sin(a) * .1, z + Math.cos(a) * .1); M.buste.rotation.x += .4 * u * (1 - r); }
 }
 const REPOS = { lisse: 1, hanche: 0, tete: 0, tz: 0, choc: 0, vy: 0, t: 0 };
 function marcheModele(M, phase, va, sol, pitch, recul, A = REPOS) {

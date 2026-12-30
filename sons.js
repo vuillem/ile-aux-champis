@@ -45,6 +45,11 @@ const Sons = {
       case 'aie': this.note(330, 170, .16, .3, 'sawtooth'); break;
       case 'choc': this.note(230, 110, .12, .28 * v, 'triangle'); this.bruit(700, .08, .16 * v); break;
       case 'iceberg': this.bruit(420, 1.6, .9 * v); this.note(70, 28, 1.5, .6 * v, 'sawtooth'); this.bruit(2400, .5, .4 * v); break;
+      case 'epee': this.bruit(3200, .12, .3 * v); this.note(700, 260, .1, .16 * v, 'triangle'); break;
+      case 'maillet': this.bruit(1300, .2, .35 * v); this.note(150, 48, .24, .6 * v, 'triangle', .1); break;
+      case 'fusee': this.bruit(1500, .6, .55 * v); this.note(160, 520, .4, .16 * v, 'sawtooth'); break;
+      case 'gaz': this.bruit(5200, .1, .13 * v); break;
+      case 'mitrailleuse': this.note(190, 70, .07, .4 * v, 'triangle'); this.bruit(1900, .06, .34 * v); break;
       case 'boum': this.bruit(900, .8, .8 * v); this.note(110, 30, .7, .6 * v, 'triangle'); break;
       case 'craque': this.bruit(1500, .5, .55 * v); this.note(190, 60, .6, .35 * v, 'sawtooth'); break;
       case 'plouf': this.bruit(1100, .35, .3 * v); this.note(260, 110, .2, .16 * v); break;
