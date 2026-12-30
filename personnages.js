@@ -207,6 +207,15 @@ function creeModele(i) {
   M.tete = m(G.tete, M.torse, 0, COU, 0); modele.rotation.order = 'XZY';
   M.arme = m(geoArmes.bulles, M.buste); M.pose = ''; return M;
 }
+// protections : épaulettes, gilet matelassé, carapace, par-dessus la tenue
+const geoProtections = [null,
+  () => fusion([1, -1].flatMap(c => [P(BOULE, '#e0452f', c * .27, 1.4, 0, .15, .11, .16), P(BOULE, '#ffd23c', c * .3, 1.46, 0, .06, .05, .06), P(CUBE, '#7a4a2c', c * .14, 1.37, .1, .22, .04, .05, 0, 0, c * -.5)])),
+  () => fusion([P(BOULE, '#3f7fd0', 0, 1.2, .01, .27, .3, .2), ...[-.13, 0, .13].map(y => P(TUBE, '#ffd23c', 0, 1.2 + y, .01, .275 - Math.abs(y) * .25, .025, .205 - Math.abs(y) * .2)), P(CUBE, '#f4f6f8', 0, 1.2, .2, .05, .34, .04)]),
+  () => fusion([P(BOULE, '#4c9a4a', 0, 1.17, -.17, .35, .4, .22), P(BOULE, '#f2dfa8', 0, 1.17, -.1, .38, .43, .1), P(BOULE, '#f2dfa8', 0, 1.17, .06, .26, .3, .15), ...[[0, 0], [.17, .13], [-.17, .13], [.17, -.13], [-.17, -.13], [0, .25], [0, -.25]].map(([x, y]) => P(BOULE, '#2f6f3a', x, 1.17 + y, -.33 + (x * x + y * y) * 1.1, .075, .075, .05))])], pretes = [];
+function metProtection(M, n) {
+  if (!M.protection) { if (!n) return; M.protection = new T.Mesh(undefined, matDouble); M.protection.castShadow = true; M.torse.add(M.protection); }
+  M.protection.visible = !!n; if (n) M.protection.geometry = pretes[n] || (pretes[n] = geoProtections[n]());
+}
 function poseModele(M, arme, plane) {
   const cle = plane ? 'plane' : arme; if (M.pose === cle) return; M.pose = cle; const [g, d] = M.bras; M.arme.visible = !plane;
   if (plane) { tendBras(g, .07, .62, .06); tendBras(d, -.07, .56, .06); return; }
