@@ -228,7 +228,7 @@ function marcheModele(M, phase, va, sol, pitch, recul, A = REPOS) {
   M.tete.rotation.set(-pitch * .4 - va * .05 + Math.abs(c) * .05 * va + A.choc * .25, -A.hanche * .3 + A.tete + s * .1 * va, -A.tz * .6 - c * .03 * va);
   M.buste.rotation.set(va * .03 - pitch * .75 + respire * .015, -A.hanche - s * .16 * va, c * .05 * va); M.buste.position.set(0, BUSTE + respire * .006 - Math.abs(s) * .02 * va, va * .05 - recul * .5);
 }
-// Gestes (voir « gestes » dans jeu.js) : la culbute en l'air, le corps à plat, le genou à terre et les bras qui battent.
+// Gestes (voir « gestes » dans jeu.js) : la culbute en l'air, le corps à plat, le genou à terre, les bras qui battent, et l'échelle de corde.
 const Q1 = new T.Quaternion(), E1 = new T.Euler();
 function poseGeste(M, g, A, dt) {
   if (A.rot === undefined) Object.assign(A, { rot: 0, couche: 0, bas: 0, mou: 0 }); const h = Math.min(dt, .05), vol = g === 2 || g === 6, sol = g === 3 || g === 4, vers = (v, k) => Math.min(1, h * k) * v, tour = 2 * Math.PI, m = M.modele;
@@ -242,6 +242,10 @@ function poseGeste(M, g, A, dt) {
   });
   if (A.mou > .01) { // le bras libre lâche l'arme et bat l'air ; l'autre la garde
     const { epaule, coude } = M.bras[0], b = Math.sin(A.t * 15); E1.set(sol ? -2.5 : -1.2 + b * .9, 0, sol ? .6 : .9 + b * .3); epaule.quaternion.slerp(Q1.setFromEuler(E1), A.mou); E1.set(-.4, 0, 0); coude.quaternion.slerp(Q1.setFromEuler(E1), A.mou); M.pose = '';
+  }
+  if (g === 7) { // il grimpe : une main après l'autre, les genoux qui montent
+    const h = A.monte || 0; m.rotation.x = .08; m.rotation.z = Math.sin(h) * .06; M.arme.visible = false; M.pose = ''; M.buste.rotation.set(0, Math.sin(h) * .12, 0); M.tete.rotation.set(-.35, 0, 0);
+    M.bras.forEach((b, i) => { const k = Math.sin(h + i * Math.PI); tendBras(b, b.cote * .2, .42 + k * .2, .3); }); M.jambes.forEach(({ cuisse, tibia }, i) => { const k = Math.sin(h + (i + 1) * Math.PI); cuisse.rotation.x = -.95 - k * .45; tibia.rotation.x = 1.35 + k * .3; });
   }
   if (g === 1) { m.rotation.z += Math.sin(A.t * 17) * .2 * A.mou; m.rotation.x -= .16 * A.mou; } // il titube
   M.torse.rotation.x += A.bas * .25; M.tete.rotation.x += A.bas * .2 - (g === 3 ? .5 * A.couche : 0);
