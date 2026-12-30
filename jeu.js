@@ -32,9 +32,12 @@ const ARMES = {
   fusee: { nom: 'Lance-fusées à lunette', couleur: '#ff5a3c', exclu: true, allure: .76, cadence: 2.9, degats: 66, vitesse: 62, portee: 130, taille: .2, ecart: 0, splash: 5, zoom: 22, pref: 30 },
   mines: { main1: true, nom: 'Mines-champis', couleur: '#d94a3a', exclu: true, mine: true, cadence: .9, degats: 78, vitesse: 1, portee: 0, taille: .2, ecart: 0, splash: 3.4, pref: 99 }, // MINES par partie ; elles n'éliminent jamais
   gaz: { nom: 'Lance-gaz', couleur: '#9fd63a', exclu: true, allure: .9, cadence: .09, degats: 1.5, vitesse: 17, portee: 9, taille: .3, ecart: .13, poison: 5, pref: 5 }, // poison : secondes d'effet, voir POISON
-  mitrailleuse: { nom: 'Mitrailleuse lourde', couleur: '#5a6b7a', exclu: true, fixe: true, allure: .7, cadence: .1, degats: 10, vitesse: 120, portee: 100, taille: .13, ecart: .011, zoom: 30, pref: 32 } }; // fixe : ne tire qu'à l'arrêt, une fois posée
+  mitrailleuse: { nom: 'Mitrailleuse lourde', couleur: '#ff9b2f', exclu: true, fixe: true, allure: .7, cadence: .1, degats: 10, vitesse: 120, portee: 100, taille: .13, ecart: .011, zoom: 30, pref: 32 } }; // fixe : ne tire qu'à l'arrêt, une fois posée
 for (const a in ARMES) TENUES_ARMES[a].main1 = !!ARMES[a].main1; // main1 : se tient d'une main, donc va avec le bouclier
+const ARME_MINE = 1.1, ARME_MINE_SOI = 2.5; // secondes avant qu'une mine posée réagisse aux autres, puis à celui qui l'a posée
+const FROLE_MINE = 2.3; // une mine posée explose quand quelqu'un passe à moins de cette distance, en mètres
 const MINES = 5, MINES_COFFRE = 2, CHANCE_MINES = .2, POISON = 8, ECU_PARE = .6; // mines au départ pour qui les a achetées, mines trouvées dans un coffre, chance d'en trouver, dégâts du gaz par seconde, part des coups de face arrêtée par le bouclier
+const FIN_COURSE = 80; // secondes laissées aux autres après la première arrivée
 const ALLURE_COURSE = .3; // dans la course, l'effet est réduit : l'arme ne doit pas décider du gagnant
 const allure = p => { const a = (ARMES[p.choix].allure || 1) * (p.protec ? PROTECTIONS[p.protec].allure : 1); return S.course ? max(.97, 1 + (a - 1) * ALLURE_COURSE) : a; }, poids = a => { const v = ARMES[a].allure || 1; return v > 1 ? 'légère' : v <= .87 ? 'très lourde' : v < 1 ? 'lourde' : ''; }, avecPoids = a => ARMES[a].nom + (poids(a) ? ` (${poids(a)})` : ''), rythme = a => { const c = ARMES[a].cadence; return c <= .2 ? 'recharge éclair' : c <= .6 ? 'recharge rapide' : c < 1.3 ? 'recharge moyenne' : 'recharge lente'; }, distance = a => { const w = ARMES[a], d = w.portee; return w.mine ? `${MINES} par partie` : w.corps ? 'corps à corps' : d <= 12 ? 'très courte portée' : d <= 22 ? 'courte portée' : d <= 42 ? 'portée moyenne' : 'longue portée'; };
 const PRIX_ARMES = { ventouses: 80, confettis: 120, spores: 120, glace: 150, ressort: 150, arc: 200, tartes: 200, ballons: 250, abeilles: 300, vent: 350, etoiles: 400, lunette: 500, epee: 300, maillet: 450, fusee: 700, mines: 350, gaz: 450, mitrailleuse: 800 }, MAX_ARMES = 4;
@@ -240,7 +243,7 @@ function nettoie() {
   for (const p of S.persos) { scene.remove(p.g); if (p.bulle) scene.remove(p.bulle); }
   for (const c of S.coffres) scene.remove(c.g); for (const o of S.butins) scene.remove(o.g); for (const t of S.tirs) scene.remove(t.m); for (const c of Monde.constructions) { scene.remove(c.g); c.mat.dispose(); }
   for (const o of S.alertes) scene.remove(o.g); for (const o of S.mines || []) scene.remove(o.g); S.mines = []; S.nMine = 0; S.feux = []; S.alertes = [];
-  S.persos = []; S.coffres = []; S.butins = []; S.tirs = []; Monde.constructions.length = 0; S.vue = null; S.suite = false; S.tSuite = 0; S.bilan = null; S.nButin = S.nPlanche = S.nTir = 0;
+  S.persos = []; S.coffres = []; S.butins = []; S.tirs = []; Monde.constructions.length = 0; S.vue = null; S.decor = null; S.suite = false; S.tSuite = 0; S.bilan = null; S.nButin = S.nPlanche = S.nTir = 0;
 }
 function nouvellePartie() {
   nettoie(); remetToit(); const semis = Monde.type === 'course' ? renouvelleCourse(scene) : 0; S.cle = garde.niveau; S.niveau = NIVEAUX[S.cle];
@@ -336,7 +339,7 @@ function bouge(p, dt) {
   let v = p.humain && !p.auto ? VITESSE : S.course ? VITESSE_COURSE * (p.envol ? max(1, p.vit) : p.vit) : VITESSE_BOT * S.niveau.vitesse; v *= allure(p); if (p.plane) v = 12; else if (p.nage) v *= .62; else if (eau > .35) v *= eau > 1.5 ? .5 : 1 - .45 * min(1, eau / 1.3); // dans l'eau, on avance moins vite
   if (p.bloque > 0) { p.bloque -= dt; v = p.kx = p.kz = 0; } if (aTerre(p)) v = 0; else if (p.geste === 5) v *= .4; if (p.lunette > 0) v *= .4;
   if (p.sonne > 0) { p.sonne -= dt; v *= .15; } if (p.gele > 0) { p.gele -= dt; v *= .45; if (Math.random() < dt * 9) eclat(p.x, p.y + 1, p.z, '#dff6ff', 1, 2, .12, .5); } const frein = Math.exp(-dt * (p.lance ? 1.2 : 2.6)); p.kx *= frein; p.kz *= frein;
-  if (p.support && p.support.tapis) p.z += p.support.tapis * dt; if (p.support && p.support.ampl) p.x += p.support.dx;
+  if (p.support && p.support.tapis) p.z += p.support.tapis * dt; if (p.support && p.support.tapisX) p.x += p.support.tapisX * dt; if (p.support && p.support.ampl) p.x += p.support.dx;
   p.rx = p.mx * v + p.kx; p.rz = p.mz * v + p.kz; p.x += p.rx * dt; p.z += p.rz * dt; if (Monde.bateau && p.sol && !p.plane) { const Q = Monde.eauP; p.x += Q.ta * GLISSE * dt; p.z += Q.tb * GLISSE * dt; } pousseHorsMurs(p, .42);
   if (Monde.bateau && plafondNef(p.x, p.y, p.z) !== null && plafondNef(x0, p.y, z0) === null) { if (plafondNef(p.x, p.y, z0) === null) p.z = z0; else if (plafondNef(x0, p.y, p.z) === null) p.x = x0; else { p.x = x0; p.z = z0; } } // le bord d'un plancher arrête le corps
   const avant = p.sol; p.vy -= GRAVITE * dt;
@@ -443,7 +446,7 @@ function montreDetone(x, y, z) { const o = { x, z }; eclat(x, y + 1, z, ['#ffd23
 function detone(x, y, z) {
   R.tous('detone', rond2(x), rond2(y), rond2(z)); montreDetone(x, y, z);
   for (const p of S.persos) if (p.vivant && !p.plane) { const d = hypot(p.x - x, p.y - y, p.z - z); if (d >= RAYON_BOUM || (d > 1 && !traitLibre(x, y + .8, z, p.x, p.y + 1.2, p.z))) continue; const k = 1 - .6 * d / RAYON_BOUM, l = hypot(p.x - x, p.z - z) || 1; p.cause = 'boum'; blesse(p, SOUFFLE_BOUM[S.cle] * k, null); if (p.vivant) souleve(p, 7, (p.x - x) / l * 8 * k, (p.z - z) / l * 8 * k, k > .5); }
-  for (const m of Monde.mats) if (!m.mort && hypot(m.x - x, m.z - z) < 4 && abs(y - m.y) < 4) abimeMat(m, PV_MAT / 2, null);
+  souffleMines(x, y + .5, z, 4.5, null); for (const m of Monde.mats) if (!m.mort && hypot(m.x - x, m.z - z) < 4 && abs(y - m.y) < 4) abimeMat(m, PV_MAT / 2, null);
   for (const c of Monde.constructions.slice()) { const d = loinDe(c, x, y + .5, z); if (d < 4.5) abime(c, d < 3 ? PV_PLANCHE : 25, null); } feuPartout(x, y, z, hasard(16, 24));
 }
 function feuPartout(x, y, z, vie) { if (S.feux.length >= MAX_FEUX) return; R.tous('feu', rond2(x), rond2(y), rond2(z), rond2(vie)); allume(x, y, z, vie); }
@@ -533,16 +536,16 @@ function majCourse(dt) {
     const E = Monde.etapes; while (p.sol && p.etape < E.length - 1 && p.z > E[p.etape + 1].z) { p.etape++; p.yEtape = E[p.etape].y; if (p.moi) message(E[p.etape].nom, 1.8); }
     if (!p.distant && p.y < E[p.etape].bas - 9) { if (invite()) R.tous('tombe'); else chutePoussee(p); renait(p); }
     if (!invite() && p.z > Monde.arrivee && p.y > p.yEtape - 1 && !S.arrives.includes(p)) {
-      if (R.actif) { R.tous('arrive', num(p)); if (!S.arrives.length) S.limite = 60; montreArrivee(p); if (S.persos.every(o => !o.humain || S.arrives.includes(o))) finPourTous(); continue; }
+      if (R.actif) { R.tous('arrive', num(p)); if (!S.arrives.length) S.limite = FIN_COURSE; montreArrivee(p); if (S.persos.every(o => !o.humain || S.arrives.includes(o))) finPourTous(); continue; }
       S.arrives.push(p); eclat(p.x, p.y + 2, p.z, ['#ffd23c', '#f0563f', '#17a7a0'], 26, 7, .2, 1.2);
-      if (p.moi) finit(S.arrives.length); else if (!S.finie) { journal(`${p.nom} est arrivé`); if (S.arrives.length === 1) { S.limite = 60; annonce(`${p.nom} arrive en premier !`); message('Finis ta course : il te reste 60 secondes.', 6); Sons.joue('zone'); } }
+      if (p.moi) finit(S.arrives.length); else if (!S.finie) { journal(`${p.nom} est arrivé`); if (S.arrives.length === 1) { S.limite = FIN_COURSE; annonce(`${p.nom} arrive en premier !`); message(`Finis ta course : il te reste ${FIN_COURSE} secondes.`, 6); Sons.joue('zone'); } }
     }
   }
   if (S.limite > 0 && !S.finie && !invite()) { S.limite -= dt; if (S.limite <= 0) { if (R.actif) finPourTous(); else finit(rangCourse(S.moi)); } }
 }
 function montreArrivee(p) { // course à plusieurs
   if (S.arrives.includes(p)) return; S.arrives.push(p); const n = S.arrives.length; eclat(p.x, p.y + 2, p.z, ['#ffd23c', '#f0563f', '#17a7a0'], 26, 7, .2, 1.2);
-  if (p.moi) { annonce(n === 1 ? 'Tu arrives en premier !' : `Tu arrives ${n}e !`); message('Bravo ! On attend les autres joueurs.', 6); Sons.joue('gagne'); } else { journal(`${p.nom} est arrivé`); if (n === 1) { annonce(`${p.nom} arrive en premier !`); message('Finis ta course : il te reste 60 secondes.', 6); Sons.joue('zone'); } }
+  if (p.moi) { annonce(n === 1 ? 'Tu arrives en premier !' : `Tu arrives ${n}e !`); message('Bravo ! On attend les autres joueurs.', 6); Sons.joue('gagne'); } else { journal(`${p.nom} est arrivé`); if (n === 1) { annonce(`${p.nom} arrive en premier !`); message(`Finis ta course : il te reste ${FIN_COURSE} secondes.`, 6); Sons.joue('zone'); } }
 }
 function penseCourse(b, dt) {
   const I = b.ia, parc = Monde.parcours; b.cible = null; let w = parc[I.k];
@@ -596,10 +599,11 @@ function cogne(p, w) {
   const arme = p.choix; montreCoup(p, arme); if (R.actif) R.tous('coup', num(p), arme);
   for (const e of S.persos) { if (e === p || !e.vivant || e.plane) continue; const x = e.x - p.x, z = e.z - p.z, d = hypot(x, z); if (d > w.portee || abs(e.y - p.y) > 2 || (d > .7 && abs(ecart(Math.atan2(x, z), p.a)) > w.arc)) continue;
     if (d > .7 && (!traitLibre(p.x, p.y + 1.2, p.z, e.x, e.y + 1.1, e.z, .2) || plancheEntre(p.x, p.y + 1.2, p.z, e.x, e.y + 1.1, e.z))) continue; const vx = x / (d || 1) * 20, vz = z / (d || 1) * 20; if (invite()) R.tous('touche', num(e), arme, rond2(vx), rond2(vz)); else frappe(e, p, arme, vx, vz); eclat(e.x, e.y + 1.2, e.z, ['#ffffff', w.couleur], 9, 5, .16, .4); }
+  for (const m of S.mines.slice()) { const x = m.x - p.x, z = m.z - p.z, d = hypot(x, z); if (m.t > .4 && d < w.portee && abs(m.y - p.y) < 1.4 && (d < .7 || abs(ecart(Math.atan2(x, z), p.a)) < w.arc)) sauteMine(m, p); }
   const fx = p.x + sin(p.a) * w.portee, fz = p.z + cos(p.a) * w.portee, h = p.y + 1.1, c = plancheEntre(p.x, h, p.z, fx, h, fz) || plancheEntre(p.x, h, p.z, fx, p.y + .1, fz, p); if (c && c.par !== p) { abime(c, w.degats, p); eclat(fx, h, fz, '#eeb673', 6, 4, .14, .4); } else { const q = poteauEntre(p.x, h, p.z, fx, h, fz, .5, p); if (q) abimePoteau(q, w.degats, p); }
   if (Monde.mats) { const m = matEn(fx, h, fz); if (m) abimeMat(m, w.degats * .6, p); }
 }
-/* mines : posées au sol, elles attendent quelqu'un d'autre que leur propriétaire ; elles blessent beaucoup mais n'éliminent jamais */
+/* mines : posées au sol, elles sautent sous n'importe qui, y compris celui qui les a posées, une fois qu'il a eu le temps de s'éloigner ; elles blessent beaucoup mais n'éliminent jamais */
 function poseMine(p) {
   if (!(p.mines > 0)) { p.recharge = 1.5; if (p.moi) message('Plus de mines : cherches-en dans les coffres.', 2.4); return; } if (!p.sol || p.support && p.support.mat) return; p.recharge = ARMES.mines.cadence;
   const x = p.x + sin(p.a) * 1.1, z = p.z + cos(p.a) * 1.1, a = appui(x, p.y + .6, z), y = a.y, ok = abs(y - p.y) < .9 && !solide(x, y + .5, z), X = ok ? x : p.x, Z = ok ? z : p.z, Y = ok ? y : p.y; if (Monde.bateau && eauEn(X, Y + .5, Z) > Y + .1) { dis(p, 'Pas de mine dans l\'eau.', 2); return; }
@@ -610,12 +614,20 @@ const geoMine = fusion([P(TUBE, '#fff3d6', 0, .07, 0, .13, .14, .13), P(BOULE, '
 function montreMine(id, x, y, z, par) { const g = new T.Group(), m = new T.Mesh(geoMine, matCouleurs), v = new T.Mesh(geoTemoin, new T.MeshBasicMaterial({ color: '#ff2a1a' })); v.position.y = .33; g.add(m, v); g.position.set(x, y, z); scene.add(g); S.mines.push({ id, x, y, z, par, g, v, t: 0 }); Sons.joue('pose', attenue({ x, z }) * .6); }
 function oteMine(id, noyee) { const i = S.mines.findIndex(m => m.id === id); if (i < 0) return; const m = S.mines[i]; scene.remove(m.g); S.mines.splice(i, 1); if (!noyee) { eclat(m.x, m.y + .6, m.z, ['#ff6a2a', '#ffd23c', '#fff3d6', '#d94a3a'], 26, 8, .3, .7); Sons.joue('boum', attenue(m) * .7); S.tremble = max(S.tremble || 0, .35 * attenue(m)); } }
 function majMines(dt) {
-  for (const m of S.mines.slice()) { m.t += dt; m.v.visible = m.t < 1.1 ? m.t % .2 < .1 : m.t % 1.1 < .16; if (invite()) continue;
+  for (const m of S.mines.slice()) { m.t += dt; m.v.visible = m.t < ARME_MINE_SOI ? m.t % .2 < .1 : m.t % 1.1 < .16; if (invite()) continue;
     const s = appui(m.x, m.y + .4, m.z).y; if (m.y > s + .02) { m.y = max(s, m.y - 9 * dt); m.g.position.y = m.y; } if (Monde.bateau && eauEn(m.x, m.y + .5, m.z) > m.y + .4) { oteMine(m.id, true); if (R.hote) R.tous('minee', m.id, 1); continue; }
-    if (m.t < 1.1 || !S.persos.some(p => p !== m.par && p.vivant && !p.plane && abs(p.y - m.y) < 1.4 && hypot(p.x - m.x, p.z - m.z) < 1.25)) continue; oteMine(m.id); if (R.hote) R.tous('minee', m.id, 0); const w = ARMES.mines;
-    for (const p of S.persos) { if (p === m.par || !p.vivant || p.plane) continue; const x = p.x - m.x, z = p.z - m.z, l = hypot(x, z), d = hypot(l, p.y - m.y); if (d > w.splash) continue; blesse(p, min(w.degats * (1 - .4 * d / w.splash), p.pv + p.bouclier - 1), m.par, false, true); souleve(p, 9, x / (l || 1) * 6, z / (l || 1) * 6, true); dis(p, 'Une mine !', 1.6); }
-    for (const c of Monde.constructions.slice()) if (loinDe(c, m.x, m.y + .3, m.z) < 1.6) abime(c, PV_PLANCHE, m.par); }
+    if (Monde.bateau && S.feux.some(f => hypot(f.x - m.x, f.y - m.y, f.z - m.z) < 1.6)) { sauteMine(m, null); continue; }
+    if (m.t > ARME_MINE && S.persos.some(p => (p !== m.par || m.t > ARME_MINE_SOI) && p.vivant && !p.plane && abs(p.y - m.y) < 1.8 && hypot(p.x - m.x, p.z - m.z) < FROLE_MINE)) sauteMine(m, m.par);
+  }
 }
+// un tir, un coup ou un souffle la fait exploser aussi : elle blesse tout le monde autour, même celui qui l'a posée, et peut faire sauter les mines voisines
+function sauteMine(m, par) {
+  if (!S.mines.includes(m)) return; if (invite()) { R.tous('toucheMine', m.id); return; } oteMine(m.id); if (R.hote) R.tous('minee', m.id, 0); const w = ARMES.mines;
+  for (const p of S.persos) { if (!p.vivant || p.plane || nageur(p)) continue; const x = p.x - m.x, z = p.z - m.z, l = hypot(x, z), d = hypot(l, p.y - m.y); if (d > w.splash || (d > 1.2 && !traitLibre(m.x, m.y + .5, m.z, p.x, p.y + 1, p.z, .2))) continue;
+    blesse(p, min(w.degats * (1 - .4 * d / w.splash), p.pv + p.bouclier - 1), p === par ? null : par, false, true); souleve(p, 9, x / (l || 1) * 6, z / (l || 1) * 6, true); dis(p, 'Une mine !', 1.6); }
+  for (const c of Monde.constructions.slice()) if (loinDe(c, m.x, m.y + .3, m.z) < 1.6) abime(c, PV_PLANCHE, par); souffleMines(m.x, m.y + .3, m.z, w.splash, par);
+}
+function souffleMines(x, y, z, r, par) { for (const o of S.mines.slice()) if (hypot(o.x - x, o.y + .2 - y, o.z - z) < r) sauteMine(o, par); }
 /* gaz : une fois touché, on perd de la vie pendant quelques secondes, comme dans la brume */
 function majPoison(dt) { for (const p of S.persos) { if (!(p.gazT > 0) || !p.vivant) continue; p.gazT -= dt; if (Math.random() < dt * 9) eclat(p.x + hasard(-.4, .4), p.y + hasard(.6, 1.7), p.z + hasard(-.4, .4), ['#9fd63a', '#6fae2a'], 1, 1.4, .16, .7); if (invite()) continue; p.gazN = (p.gazN || 0) + dt; if (p.gazN >= .5) { p.gazN -= .5; blesse(p, POISON * .5, p.gazPar || null, true); } } }
 function lance(p, arme, ox, oy, oz, dx, dy, dz, but, n, visuel) { // visuel : tir parti d'un autre appareil, qui décide seul de ce qu'il touche
@@ -674,6 +686,7 @@ function explose(t) { // le souffle ne traverse pas le décor, et une planche en
     const abri = plancheEntre(t.x, t.y, t.z, p.x, p.y + .9, p.z) ? .35 : 1, moi = p === t.par ? SOUFFLE_SOI[S.cle] : 1;
     blesse(p, t.w.degats * (1 - .55 * d / t.w.splash) * abri * moi, t.par); if (!p.vivant) continue; { const ex = p.x - t.x, ez = p.z - t.z, l = hypot(ex, ez) || 1, f = (p === t.par ? 2 : 6) * (1 - .5 * d / t.w.splash) * abri; souleve(p, p === t.par ? 7 : 5, ex / l * f, ez / l * f, p !== t.par && abri === 1 && d < t.w.splash * .6); }
   }
+  if (S.mines.length) souffleMines(t.x, t.y, t.z, t.w.splash, t.par);
   if (Monde.mats) for (const m of Monde.mats) if (!m.mort && t.y > m.y - 1 && t.y < m.haut && hypot(t.x - m.x, t.z - m.z) < t.w.splash) abimeMat(m, t.w.degats, t.par);
   for (const c of Monde.constructions.slice()) { // une planche proche casse d'un coup, même occupée ; plus loin, elle est seulement abîmée
     if (c.par === t.par && c !== t.touche) continue; const o = c.poteau, e = o ? hypot(t.x - c.x, t.y - min(o.haut, max(o.bas, t.y)), t.z - c.z) : 99; if (e < CASSE_PLANCHE) abimePoteau(c, PV_POTEAU, t.par); else if (e < t.w.splash) abimePoteau(c, 20, t.par);
@@ -718,6 +731,7 @@ function majTirs(dt) {
           if (enY || rien) { t.vy *= -.62; t.vx *= .8; t.vz *= .8; } if (enX || rien) t.vx *= -.6; if (enZ || rien) t.vz *= -.6; break;
         }
       }
+      if (!t.noye && S.mines.length) { const m = S.mines.find(m => m.t > .4 && hypot(m.x - t.x, m.y + .2 - t.y, m.z - t.z) < .62); if (m) { fini = true; if (!t.visuel && !boum) sauteMine(m, t.par); break; } }
       if (!fini) for (const p of S.persos) { // capsule du personnage
         if (!p.vivant || p === t.par || (t.visuel && boum) || nageur(p)) continue; const y = min(max(t.y, p.y + .4), p.y + 1.6);
         if ((p.x - t.x) ** 2 + (y - t.y) ** 2 + (p.z - t.z) ** 2 < (t.par.humain ? .72 : .55) ** 2) { fini = true; if (!boum) { if (!t.visuel) { if (invite()) R.tous('touche', num(p), t.arme, rond2(t.vx), rond2(t.vz)); else frappe(p, t.par, t.arme, t.vx, t.vz); } eclat(t.x, t.y, t.z, t.w.couleur, 5, 3, .12, .4); } break; }
@@ -976,6 +990,7 @@ function pense(b, dt) {
     else if (bloque(a0)) { if (!solide(b.x + sin(a0) * 1.7, b.y + 2.4, b.z + cos(a0) * 1.7)) saute(b); else { if (!(I.memoire > S.temps)) I.sens = Math.random() < .5 ? 1 : -1; I.memoire = S.temps + 3; for (let k = 1; k < 7; k++) { const a = a0 + I.sens * k * .5; if (!bloque(a)) { I.angleC = a; I.contour = .3; dx = sin(a) * l; dz = cos(a) * l; break; } } } }
   }
   if (Monde.bateau && !b.grimpe) { const f = fuitFeu(b); if (f) { [dx, dz] = f; echelle = false; } }
+  if (S.mines.length && !echelle && !b.grimpe) for (const m of S.mines) { if (m.par !== b) continue; const x = b.x - m.x, z = b.z - m.z, d = hypot(x, z); if (d < FROLE_MINE + 1.6 && abs(b.y - m.y) < 2) { dx += x / (d || 1) * 1.8; dz += z / (d || 1) * 1.8; const n = hypot(dx, dz) || 1; dx /= n; dz /= n; } } // il s'écarte de ses propres mines
   if (!S.course && !echelle && (dx || dz) && !b.plane && !b.envol && !b.nage && !(I.ose > S.temps)) { [dx, dz] = eviteChute(b, dx, dz); }
   b.mx += (dx - b.mx) * min(1, dt * 8); b.mz += (dz - b.mz) * min(1, dt * 8);
 }
@@ -1108,7 +1123,7 @@ const chiffres = Array.from({ length: 10 }, () => { const e = document.createEle
 function chiffre(v, n, bouclier) { const c = chiffres[ic = (ic + 1) % 10]; Object.assign(c, { t: .8, x: v.x + hasard(-.4, .4), y: v.y + 2.1, z: v.z }); c.e.textContent = n; c.e.style.color = bouclier ? '#8fe9ff' : '#fff'; }
 const ecran = (x, y, z) => { v2.set(x, y, z).project(camera); return v2.z < 1 ? [(v2.x + 1) / 2 * innerWidth, (1 - v2.y) / 2 * innerHeight] : null; };
 function choisitArme(a) { // au doigt ou au clavier
-  S.moi.choix = a; armesHud(); const q = poids(a); const zoom = ARMES[a].zoom; message(ARMES[a].fixe ? 'Garde le doigt sur « tirer » : elle se pose, zoome et tire. Tu ne bouges plus.' : ARMES[a].mine ? 'Touche « tirer » pour poser une mine à tes pieds.' : ARMES[a].corps ? 'Approche-toi pour frapper. Marche aussi dans l\'eau.' : zoom ? 'Garde le doigt sur « tirer » pour zoomer, relâche pour tirer.' : ARMES[a].nom + (q ? ` : ${q}, tu cours ${q === 'légère' ? 'plus' : 'moins'} vite` : ''), zoom ? 3.4 : q ? 2.4 : 1.4);
+  S.moi.choix = a; armesHud(); const q = poids(a); const zoom = ARMES[a].zoom; message(ARMES[a].fixe ? 'Garde le doigt sur « tirer » : elle se pose, zoome et tire. Tu ne bouges plus.' : ARMES[a].mine ? 'Touche « tirer » pour poser une mine, puis éloigne-toi vite !' : ARMES[a].corps ? 'Approche-toi pour frapper. Marche aussi dans l\'eau.' : zoom ? 'Garde le doigt sur « tirer » pour zoomer, relâche pour tirer.' : ARMES[a].nom + (q ? ` : ${q}, tu cours ${q === 'légère' ? 'plus' : 'moins'} vite` : ''), zoom ? 3.4 : q ? 2.4 : 1.4);
 }
 function armesHud(L = S.moi.armes, choix = S.moi.choix) {
   $('armes').replaceChildren(...L.map(a => { const b = document.createElement('button'); b.className = a === choix ? 'pris' : ''; b.setAttribute('aria-label', ARMES[a].nom); const im = new Image(); im.src = vignettes[a]; im.alt = ''; b.append(im); if (a === 'mines') { const n = document.createElement('i'); n.textContent = (S.vue && !S.moi.vivant ? S.vue : S.moi).mines || 0; b.append(n); } b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); choisitArme(a); }); return b; }));
@@ -1235,7 +1250,7 @@ const DE_TOUS = { // de l'hôte vers les invités, et des invités vers l'hôte,
   porte(l, i) { const b = Monde.blocs[i]; if (b && b.m && !b.mort) b.touche = R; if (R.hote) R.autres(l, 'porte', i); }
 };
 const VERS_HOTE = {
-  mine(l, x, y, z) { const p = l.p; if (p && p.vivant && p.mines > 0 && [x, y, z].every(fini)) { p.mines--; ajouteMine(p, x, y, z); } }, tirNoye(l, n) { if (l.p) { oteTir(l.p, n); R.autres(l, 'tirNoye', num(l.p), n); } },
+  mine(l, x, y, z) { const p = l.p; if (p && p.vivant && p.mines > 0 && [x, y, z].every(fini)) { p.mines--; ajouteMine(p, x, y, z); } }, toucheMine(l, id) { const m = S.mines.find(o => o.id === id); if (m && l.p && l.p.vivant) sauteMine(m, l.p); }, tirNoye(l, n) { if (l.p) { oteTir(l.p, n); R.autres(l, 'tirNoye', num(l.p), n); } },
   profil(l, version, skin, arme, pseudo, protec, ecu) {
     if (version !== VERSION_JEU) { R.vers(l, 'refus', 'Les appareils n\'ont pas la même version du jeu. Recharge la page sur chacun.'); R.vide(); setTimeout(() => R.perd(l), 800); return; }
     if (!l.profil) Sons.joue('coffre'); l.profil = { skin: SKINS[skin] ? skin : 0, arme: ARMES[arme] ? arme : null, pseudo: propre(pseudo), protec: PROTECTIONS[protec] && !PROTECTIONS[protec].ecu ? protec : 0, ecu: ecu === true }; diffuseSalon();
@@ -1404,11 +1419,12 @@ function image(t) {
 function dessine(dt, t) {
   const n = dt > .026 ? 2 : 1; for (let i = 0; i < n; i++) avance(dt / n);
   majParticules(S.etat === 'pause' ? 0 : dt); placeCamera(dt, t); if (S.etat === 'jeu') majHud(dt);
-  ciel.position.copy(camera.position); nuages.rotation.set(0, t * .004, 0); ciel.quaternion.identity(); if (Monde.bateau && S.etat !== 'menu') { ciel.quaternion.setFromUnitVectors(v2.set(0, 1, 0), camera.up); nuages.quaternion.premultiply(ciel.quaternion); } if (Monde.bateau) { const c = camera.position, sous = S.etat === 'jeu' && eauEn(c.x, c.y, c.z) > c.y; if (sous !== S.sous) { S.sous = sous; $('noye').style.opacity = sous ? 1 : 0; ciel.visible = nuages.visible = !sous; const [k, a, f] = sous ? ['#2f9fb8', 2, 70] : Monde.brouillard; scene.fog.color.set(k); scene.fog.near = a; scene.fog.far = f; scene.background.set(k); } if (S.etat === 'menu') { if (Monde.eauP.a) Monde.eauP = plansEau(0, 1); majMer(dt); } } spores.position.set(camera.position.x, max(hauteur(camera.position.x, camera.position.z), camera.position.y - 9) + sin(t * .5), camera.position.z); spores.rotation.y = t * .03;
+  if (Monde.decors) { const q = S.etat === 'menu' ? 0 : S.vue && !S.moi.vivant ? S.vue.z : S.moi.z; let d = Monde.decors[0]; for (const o of Monde.decors) if (o.z - 6 < q) d = o; if (d.teinte === undefined) d.teinte = new T.Color(d.brume); scene.fog.color.lerp(d.teinte, min(1, dt * 1.2)); for (const m of Monde.lointains) m.visible = m.zDebut < camera.position.z + 235; if (S.decor !== d && S.etat === 'jeu') { S.decor = d; if (S.temps > 1) annonce(d.nom); } }
+  tempsEau.value = t % 4000; ciel.position.copy(camera.position); nuages.rotation.set(0, t * .004, 0); ciel.quaternion.identity(); if (Monde.bateau && S.etat !== 'menu') { ciel.quaternion.setFromUnitVectors(v2.set(0, 1, 0), camera.up); nuages.quaternion.premultiply(ciel.quaternion); } if (Monde.bateau) { const c = camera.position, sous = S.etat === 'jeu' && eauEn(c.x, c.y, c.z) > c.y; if (sous !== S.sous) { S.sous = sous; $('noye').style.opacity = sous ? 1 : 0; ciel.visible = nuages.visible = !sous; const [k, a, f] = sous ? ['#2f9fb8', 2, 70] : Monde.brouillard; scene.fog.color.set(k); scene.fog.near = a; scene.fog.far = f; scene.background.set(k); } if (S.etat === 'menu') { if (Monde.eauP.a) Monde.eauP = plansEau(0, 1); majMer(dt); } } spores.position.set(camera.position.x, max(hauteur(camera.position.x, camera.position.z), camera.position.y - 9) + sin(t * .5), camera.position.z); spores.rotation.y = t * .03;
   if (Monde.id === 'ile') Monde.eau.position.y = .35 + sin(t * .8) * .08; if (S.zone && mur.visible) { mur.position.set(S.zone.x, 40, S.zone.z); mur.scale.set(max(.01, S.zone.r), 1, max(.01, S.zone.r)); mur.material.uniforms.t.value = t; }
   Feu.dessine(S.etat === 'menu' ? [] : S.feux || [], scene, camera, S.temps || 0); rendu.render(scene, camera);
 }
 entree.apercu = 0; photographie(ORDRE_ARMES.map(a => { const g = new T.Group(), m = new T.Mesh(geoArmes[a], matDouble), b = new T.Box3().setFromBufferAttribute(geoArmes[a].attributes.position), c = b.getCenter(new T.Vector3()), l = b.getSize(new T.Vector3()); m.position.copy(c).negate(); g.add(m); g.rotation.set(.18, PI / 2 + .35, 0, 'XYZ'); return [a, g, max(l.y, l.z) * 2.15 + .25, 0]; }));
 changeCarte(garde.carte); vitrine(true); affNiveau(); $('jouer').disabled = false; $('jouer').textContent = 'Jouer'; if (S.invitation) { accueil('Touche Rejoindre pour entrer dans la partie.'); $('p-saisie').value = S.invitation; } requestAnimationFrame(image);
-window.__jeu = { prendEcu, nageur, cogne, poseMine, frappe, explose, PROTECTIONS, protege, change, regardeSuite, finSuite, regarde, suitCampeur, campeur, R, blesse, finPourTous, tire, viseCible, poseArme, laisseArmes, coffrePermis, S, Monde, garde, entree, avance, dessine, nouvellePartie, construit, plan, camera, soleil, rendu, scene, vitrine, changeCarte, choisitCarte, SKINS, ARMES, codeSauvegarde, restaure, boutique, tireCoffres, choc, souleve, bouge, anime, pense, perchoir, traceVers, vueLibre, abimeMat, detone, allume, saute };
+window.__jeu = { prendEcu, nageur, cogne, poseMine, sauteMine, frappe, explose, PROTECTIONS, protege, change, regardeSuite, finSuite, regarde, suitCampeur, campeur, R, blesse, finPourTous, tire, viseCible, poseArme, laisseArmes, coffrePermis, S, Monde, garde, entree, avance, dessine, nouvellePartie, construit, plan, camera, soleil, rendu, scene, vitrine, changeCarte, choisitCarte, SKINS, ARMES, codeSauvegarde, restaure, boutique, tireCoffres, choc, souleve, bouge, anime, pense, perchoir, traceVers, vueLibre, abimeMat, detone, allume, saute };
 }

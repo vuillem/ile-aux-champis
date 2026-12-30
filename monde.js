@@ -269,6 +269,8 @@ function creeRebonds(groupe) {
   geoRebond = geoRebond || fusion([pied(.55, .75, '#fff0d2', 1.3), ...chapeau(1.7, .65, .6, '#ffe14d', '#fff3c0', '#ff7a4d', 9, 22), P(new T.TorusGeometry(1.1, .09, 6, 22), '#ff7a4d', 0, 1.12, 0, 1, 1, 1, Math.PI / 2)]);
   Monde.maillesRebond = Monde.rebonds.map(b => { const o = new T.Mesh(geoRebond, matCouleurs); o.position.set(b.x, b.y, b.z); o.castShadow = true; groupe.add(o); b.e = b.R / 1.7; o.scale.set(b.e, 1, b.e); return o; });
 }
+const COTES = 170; // demi-côté, en mètres, de l'image des hauteurs qui sert à dessiner l'écume autour de l'île
+function cotesIle() { const n = 256, d = new Uint8Array(n * n * 4); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const h = hauteur(((i + .5) / n - .5) * COTES * 2, ((j + .5) / n - .5) * COTES * 2), k = (j * n + i) * 4; d[k] = Math.max(0, Math.min(255, (h + 8) / 12 * 255)); d[k + 3] = 255; } const t = new T.DataTexture(d, n, n, T.RGBAFormat); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t; }
 function creeDecor(scene) {
   // relief
   const pos = [], col = [], idx = [], c = new T.Color(), herbe = new T.Color('#5dbb52'), mousse = new T.Color('#2f9a6b'), clair = new T.Color('#b5d94c'), sable = new T.Color('#ffdf9a'), terre = new T.Color('#e5b06c');
@@ -285,7 +287,7 @@ function creeDecor(scene) {
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
   const sol = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true })); sol.receiveShadow = true; scene.add(sol);
-  const eau = new T.Mesh(new T.CircleGeometry(520, 48).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#35bfc0', transparent: true, opacity: .86 })); eau.position.y = .35; scene.add(eau); Monde.eau = eau;
+  const eau = new T.Mesh(new T.CircleGeometry(520, 48).rotateX(-Math.PI / 2), matEau({ clair: '#5fe0d2', fond: '#1f9fbb', opacite: .88, carte: cotesIle(), rive: `(.35 - (texture2D(fonds, p / ${COTES * 2}. + .5).r * 12. - 8.)) * 2.2 + max(0., length(p) - ${COTES - 6}.)` })); eau.position.y = .35; scene.add(eau); Monde.eau = eau;
 
   const m4 = new T.Matrix4(), q = new T.Quaternion(), Y = new T.Vector3(0, 1, 0);
   const lot = (geo, liste, ombre = true, mat = matCouleurs) => {
