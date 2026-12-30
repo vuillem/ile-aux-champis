@@ -27,8 +27,8 @@ const ARMES = {
   etoiles: { main1: true, nom: 'Sceptre à étoiles', couleur: '#ffe14d', exclu: true, cadence: .85, degats: 10, vitesse: 34, portee: 30, taille: .24, ecart: .1, plombs: 5, guide: 1.6, pref: 15 }, // gerbe qui se resserre sur la cible
   lunette: { nom: 'Lance-bouchon à lunette', couleur: '#8a6ad8', exclu: true, allure: 0.8, cadence: 2.2, degats: 70, vitesse: 150, portee: 150, taille: .15, ecart: 0, zoom: 17, pref: 36 }, // zoom : champ de vision en degrés, doigt maintenu
   // corps : arme de corps à corps, la seule qui serve en nageant ; arc : largeur du coup, en radians de chaque côté
-  epee: { main1: true, nom: 'Épée de bois', couleur: '#e8b45a', exclu: true, corps: true, arc: 1.15, allure: 1.08, cadence: .5, degats: 48, vitesse: 40, portee: 2.7, taille: .2, ecart: 0, pousse: 5, pref: 1.7 },
-  maillet: { nom: 'Maillet géant', couleur: '#e0452f', exclu: true, corps: true, arc: .95, allure: .86, cadence: 1.15, degats: 92, vitesse: 40, portee: 3.2, taille: .2, ecart: 0, pousse: 19, pref: 2 },
+  epee: { main1: true, nom: 'Épée de bois', couleur: '#e8b45a', exclu: true, corps: true, arc: 1.15, allure: 1.08, cadence: .3, degats: 48, vitesse: 40, portee: 2.7, taille: .2, ecart: 0, pousse: 5, pref: 1.7 },
+  maillet: { nom: 'Maillet géant', couleur: '#e0452f', exclu: true, corps: true, arc: .95, allure: .86, cadence: .5, degats: 92, vitesse: 40, portee: 3.2, taille: .2, ecart: 0, pousse: 19, pref: 2 },
   fusee: { nom: 'Lance-fusées à lunette', couleur: '#ff5a3c', exclu: true, allure: .76, cadence: 2.9, degats: 66, vitesse: 62, portee: 130, taille: .2, ecart: 0, splash: 5, zoom: 22, pref: 30 },
   mines: { main1: true, nom: 'Mines-champis', couleur: '#d94a3a', exclu: true, mine: true, cadence: .9, degats: 78, vitesse: 1, portee: 0, taille: .2, ecart: 0, splash: 3.4, pref: 99 }, // MINES par partie ; elles n'éliminent jamais
   gaz: { nom: 'Lance-gaz', couleur: '#9fd63a', exclu: true, allure: .9, cadence: .09, degats: 1.5, vitesse: 17, portee: 9, taille: .3, ecart: .13, poison: 5, pref: 5 }, // poison : secondes d'effet, voir POISON
@@ -594,7 +594,7 @@ function tire(p, dx, dy, dz) { // direction unitaire
 }
 // armes de corps à corps : tout ce qui est devant, à portée de bras, est touché
 const nageur = p => !!p.nage || p.geste === 8;
-const montreCoup = (p, arme) => { p.coup = DUREE_COUP; p.tTir = S.temps; Sons.joue(arme, p.moi ? 1 : attenue(p) * .6); }, DUREE_COUP = .34;
+const montreCoup = (p, arme) => { p.coup = DUREE_COUP; p.tTir = S.temps; Sons.joue(arme, p.moi ? 1 : attenue(p) * .6); }, DUREE_COUP = .27; // plus court que la recharge la plus rapide, pour voir chaque coup en entier
 function cogne(p, w) {
   const arme = p.choix; montreCoup(p, arme); if (R.actif) R.tous('coup', num(p), arme);
   for (const e of S.persos) { if (e === p || !e.vivant || e.plane) continue; const x = e.x - p.x, z = e.z - p.z, d = hypot(x, z); if (d > w.portee || abs(e.y - p.y) > 2 || (d > .7 && abs(ecart(Math.atan2(x, z), p.a)) > w.arc)) continue;
