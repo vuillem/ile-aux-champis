@@ -228,7 +228,7 @@ function marcheModele(M, phase, va, sol, pitch, recul, A = REPOS) {
   M.tete.rotation.set(-pitch * .4 - va * .05 + Math.abs(c) * .05 * va + A.choc * .25, -A.hanche * .3 + A.tete + s * .1 * va, -A.tz * .6 - c * .03 * va);
   M.buste.rotation.set(va * .03 - pitch * .75 + respire * .015, -A.hanche - s * .16 * va, c * .05 * va); M.buste.position.set(0, BUSTE + respire * .006 - Math.abs(s) * .02 * va, va * .05 - recul * .5);
 }
-// Gestes (voir « gestes » dans jeu.js) : la culbute en l'air, le corps à plat, le genou à terre, les bras qui battent, et l'échelle de corde.
+// Gestes (voir « gestes » dans jeu.js) : la culbute en l'air, le corps à plat, le genou à terre, les bras qui battent, l'échelle de corde et la nage.
 const Q1 = new T.Quaternion(), E1 = new T.Euler();
 function poseGeste(M, g, A, dt) {
   if (A.rot === undefined) Object.assign(A, { rot: 0, couche: 0, bas: 0, mou: 0 }); const h = Math.min(dt, .05), vol = g === 2 || g === 6, sol = g === 3 || g === 4, vers = (v, k) => Math.min(1, h * k) * v, tour = 2 * Math.PI, m = M.modele;
@@ -246,6 +246,11 @@ function poseGeste(M, g, A, dt) {
   if (g === 7) { // il grimpe : une main après l'autre, les genoux qui montent
     const h = A.monte || 0; m.rotation.x = .08; m.rotation.z = Math.sin(h) * .06; M.arme.visible = false; M.pose = ''; M.buste.rotation.set(0, Math.sin(h) * .12, 0); M.tete.rotation.set(-.35, 0, 0);
     M.bras.forEach((b, i) => { const k = Math.sin(h + i * Math.PI); tendBras(b, b.cote * .2, .42 + k * .2, .3); }); M.jambes.forEach(({ cuisse, tibia }, i) => { const k = Math.sin(h + (i + 1) * Math.PI); cuisse.rotation.x = -.95 - k * .45; tibia.rotation.x = 1.35 + k * .3; });
+  }
+  A.brasse = (A.brasse || 0) + ((g === 8 ? 1 : 0) - (A.brasse || 0)) * Math.min(1, h * 9);
+  if (g === 8) { // il nage le crawl : le corps se couche quand il avance, les bras tournent, les pieds battent
+    const k = A.brasse, va = Math.min(1, A.va), t = A.t * (3 + va * 4), couche = (.35 + va * .95) * k; m.rotation.x = couche; m.rotation.z = Math.sin(t) * .12 * va; m.position.y += -.05 + va * .62 * k + Math.sin(A.t * 2.4) * .05; m.position.z -= va * .75 * k; M.arme.visible = false; M.pose = ''; M.buste.rotation.set(0, Math.sin(t) * .22 * va, 0); M.tete.rotation.set(-couche * .75, Math.sin(t) * .15 * va, 0);
+    M.bras.forEach((b, i) => { const u = t + i * Math.PI, c = Math.cos(u), s = Math.sin(u); if (va > .25) tendBras(b, b.cote * .24, .1 + s * .5, .02 + c * .46); else tendBras(b, b.cote * (.42 + c * .1), .02 + s * .08, .22 + c * .12); }); M.jambes.forEach(({ cuisse, tibia }, i) => { const b = Math.sin(A.t * (6 + va * 8) + i * Math.PI); cuisse.rotation.x = b * .42 - .1; tibia.rotation.x = .3 - b * .25; });
   }
   if (g === 1) { m.rotation.z += Math.sin(A.t * 17) * .2 * A.mou; m.rotation.x -= .16 * A.mou; } // il titube
   M.torse.rotation.x += A.bas * .25; M.tete.rotation.x += A.bas * .2 - (g === 3 ? .5 * A.couche : 0);

@@ -11,7 +11,7 @@ const dansTrou = (N, x, z) => N.trous.some(t => Math.abs(x - t.x) < t.hx && Math
 function appuiNef(x, y, z, best) {
   if (z < NEF.A || z > NEF.B) return best; const l = demiCoque(z), ax = Math.abs(x); if (ax > l + .1) return best;
   for (const N of Monde.niveaux) if (N.y > best && y >= N.y - .8 && z >= N.z0 && z <= N.z1 && !dansTrou(N, x, z)) best = N.y;
-  const h = hautCoque(z); if (h > best && y >= h - .8 && (ax > l - NEF.MUR || z < NEF.A + NEF.MUR)) best = h; return best;
+  const h = hautCoque(z); if (!Monde.vole && h > best && y >= h - .8 && (ax > l - NEF.MUR || z < NEF.A + NEF.MUR)) best = h; return best;
 }
 function solideNef(x, y, z) {
   if (z < NEF.A || z > NEF.B || y < -4) return false; const l = demiCoque(z), ax = Math.abs(x); if (ax > l) return false;
@@ -19,13 +19,24 @@ function solideNef(x, y, z) {
   for (const N of Monde.niveaux) if (y < N.y && y > N.y - NEF.EP && z >= N.z0 && z <= N.z1 && !dansTrou(N, x, z)) return true; return false;
 }
 function pousseNef(p, r) {
-  if (p.z > NEF.A - r && p.z < NEF.B && p.y > -5.5 && p.y < hautCoque(p.z) - .75) {
+  if (p.z > NEF.A - r && p.z < NEF.B && p.y > -5.5 && p.y < hautCoque(p.z) - (Monde.vole ? NEF.RAIL + .05 : .75)) { // quelqu'un de projeté passe par-dessus la rambarde
     const l = demiCoque(p.z), ax = Math.abs(p.x), s = p.x < 0 ? -1 : 1;
     if (ax < l + r && ax > l - NEF.MUR - r) p.x = s * (ax < l - NEF.MUR / 2 ? Math.max(0, l - NEF.MUR - r) : l + r);
     if (Math.abs(p.x) < l + .1 && p.z < NEF.A + NEF.MUR + r) p.z = p.z < NEF.A + NEF.MUR / 2 ? NEF.A - r : NEF.A + NEF.MUR + r;
   }
   p.x = Math.max(-62, Math.min(62, p.x)); p.z = Math.max(-135, Math.min(150, p.z));
 }
+
+// le dessous du plancher que ce corps toucherait de la tête, ou null
+function plafondNef(x, y, z, haut = 1.82) { if (!dedansNef(x, z)) return null; for (const N of Monde.niveaux) if (N.y && y + haut > N.y - NEF.EP && y < N.y - .8 && z >= N.z0 && z <= N.z1 && !dansTrou(N, x, z)) return N.y - NEF.EP; return null; }
+// une pièce de construction ne peut pas traverser un plancher : il faut garder la place de s'y tenir
+function traverseNef(r) { for (const k of [-1.9, 0, 1.9]) { const x = r.x + Math.sin(r.a) * k, z = r.z + Math.cos(r.a) * k, y = r.y + (r.type === 'rampe' ? MONTEE * (k + 2) / COTE : 0); if (plafondNef(x, y, z, 1.9) !== null || (y < NEF.P2 - .9 && dedansNef(x, z) && Monde.niveaux.some(N => N.y && Math.abs(N.y - y) <= .8 && !dansTrou(N, x, z) && y < N.y - .3))) return true; } return false; }
+// départs : des endroits sous le pont, le plus loin possible les uns des autres
+function departsNef(nb) { const n = Monde.nav, L = [], C = []; for (let i = 0; i < 900 && C.length < 260; i++) { const o = Math.random() * n.x.length | 0, x = n.x[o], y = n.y[o], z = n.z[o]; if (Math.abs(y) > .1 && Math.abs(y - NEF.P1) > .1) continue; if (y > 1 ? Math.abs(x) < 13.2 : Math.abs(x) < 6) continue; if (z < NEF.A + 6 || !dedansNef(x, z, 4.5) || [0, 1, 2, 3, 4, 5, 6, 7].some(k => solide(x + Math.sin(k * .785) * 1.5, y + 1.2, z + Math.cos(k * .785) * 1.5))) continue; C.push([x, y, z]); }
+  L.push(C.pop()); while (L.length < nb) { let m = null, bs = -1; for (const c of C) { const d = Math.min(...L.map(q => Math.hypot(q[0] - c[0], (q[1] - c[1]) * 2.5, q[2] - c[2]))) * (.85 + Math.random() * .15); if (d > bs) { bs = d; m = c; } } L.push(m); } return L; }
+
+// au départ, on regarde du côté le plus dégagé, avec du recul pour la caméra derrière soi
+function angleNef(x, y, z) { const libre = (a, m) => { let d = .5; while (d < m && !solide(x + Math.sin(a) * d, y + 1.6, z + Math.cos(a) * d) && !solide(x + Math.sin(a) * d, y + .7, z + Math.cos(a) * d)) d += .5; return d; }; let m = 0, bs = -1; for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, s = libre(a, 20) + 2.5 * libre(a + Math.PI, 6.5); if (s > bs) { bs = s; m = a; } } return m; }
 
 /* ---------- la mer ---------- */
 // av : avancée du naufrage, de 0 (à flot) à 1 (stabilisé, penché, l'avant sous l'eau), au-delà le bateau disparaît ; sens : côté qui s'enfonce
