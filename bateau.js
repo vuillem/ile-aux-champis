@@ -207,31 +207,37 @@ function majMer(dt, iceberg) { // iceberg : [x, z] à la surface, ou rien
 
 /* ---------- trajets : tous les planchers, reliés par les escaliers, les sauts et les échelles ---------- */
 const MN = 1.6, NX = 40, NZ = 134, X0 = -32, Z0 = -101.6;
-const colNef = (x, z) => { const i = Math.floor((x - X0) / MN), j = Math.floor((z - Z0) / MN); return i < 0 || j < 0 || i >= NX || j >= NZ ? -1 : j * NX + i; };
 function creeNavNef() {
-  const n = { x: [], y: [], z: [], mat: [], col: Array.from({ length: NX * NZ }, () => []), v: null, plus: new Map() };
+  const n = navVide(NX, NZ, X0, Z0, MN);
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
     const x = X0 + (i + .5) * MN, z = Z0 + (j + .5) * MN; if (!dedansNef(x, z, 1.15)) continue; const L = Monde.niveaux.filter(N => z >= N.z0 && z <= N.z1 && !dansTrou(N, x, z)).map(N => [N.y, null]); for (const b of blocsPres(x, z)) if (dansBloc(b, x, z, -.15)) L.push([haut(b, x, z), b.mat || null]); L.sort((a, b) => a[0] - b[0]);
     let av = -9; for (const [y, mat] of L) { if (y - av < .4 || solide(x, y + 1.7, z) || [[0, 0], [.42, 0], [-.42, 0], [0, .42], [0, -.42]].some(([u, v]) => solide(x + u, y + .95, z + v)) || Math.abs(appui(x, y + .3, z).y - y) > .2) continue; av = y; n.col[j * NX + i].push(n.x.length); n.x.push(x); n.y.push(y); n.z.push(z); n.mat.push(mat); }
   }
-  const T0 = n.x.length; n.v = new Int32Array(T0 * 8).fill(-1);
-  for (let a = 0; a < T0; a++) { const x = n.x[a], y = n.y[a], z = n.z[a], c = colNef(x, z), i = c % NX, j = (c - i) / NX; for (let k = 0; k < 8; k++) {
-    const p = i + PAS8[k][0], q = j + PAS8[k][1]; if (p < 0 || q < 0 || p >= NX || q >= NZ) continue; const L = n.col[q * NX + p]; let m = -1, bd = 9; for (const o of L) { const d = Math.abs(n.y[o] - y); if (d <= .95 && d < bd) { bd = d; m = o; } }
-    if (m < 0 && k < 4) { for (const o of L) if (n.y[o] < y && y - n.y[o] < 6.6) m = o; if (m < 0) for (const o of L) if (n.y[o] > y && n.y[o] - y < 2.25) { m = o; break; } } if (m < 0) continue;
-    const y2 = n.y[m], plat = Math.abs(y2 - y) <= .95, ha = plat ? y : Math.max(y, y2), hb = plat ? y2 : ha, u = PAS8[k][1] * .36, v = PAS8[k][0] * .36; let bon = true; for (const h of plat ? [.62, 1.5] : y2 < y ? [.5, 1.5] : [1]) for (const s of [-1, 1]) if (bon && !traitLibre(x + u * s, ha + h, z - v * s, n.x[m] + u * s, hb + h, n.z[m] - v * s, .3)) bon = false; if (bon) n.v[a * 8 + k] = m; } }
+  relieNav(n);
   for (const e of Monde.echelles) { const b = noeudNef(n, e.x + e.nx * 1, e.y0 + .1, e.z + e.nz * 1), h = noeudNef(n, e.x - e.nx * 1.4, e.y1 + .1, e.z - e.nz * 1.4); if (b >= 0 && h >= 0 && Math.abs(n.y[h] - e.y1) < 1.3 && Math.abs(n.y[b] - e.y0) < 1) { if (!n.plus.has(b)) n.plus.set(b, []); n.plus.get(b).push([h, e]); } }
-  n.vu = new Int32Array(T0); n.de = new Int32Array(T0); n.par = new Array(T0); n.file = new Int32Array(T0); n.tour = 0; return n;
+  return n;
+}
+// le réseau des endroits praticables, commun au bateau et aux îles du ciel : des colonnes de n.mn mètres, avec un point par étage
+const navVide = (nx, nz, x0, z0, mn) => ({ nx, nz, x0, z0, mn, x: [], y: [], z: [], mat: [], pont: [], col: Array.from({ length: nx * nz }, () => []), v: null, plus: new Map() });
+const colNav = (n, x, z) => { const i = Math.floor((x - n.x0) / n.mn), j = Math.floor((z - n.z0) / n.mn); return i < 0 || j < 0 || i >= n.nx || j >= n.nz ? -1 : j * n.nx + i; };
+function relieNav(n) { // d'un point aux huit voisins : à plat, en descendant, ou d'un saut
+  const T0 = n.x.length; n.v = new Int32Array(T0 * 8).fill(-1);
+  for (let a = 0; a < T0; a++) { const x = n.x[a], y = n.y[a], z = n.z[a], c = colNav(n, x, z), i = c % n.nx, j = (c - i) / n.nx; for (let k = 0; k < 8; k++) {
+    const p = i + PAS8[k][0], q = j + PAS8[k][1]; if (p < 0 || q < 0 || p >= n.nx || q >= n.nz) continue; const L = n.col[q * n.nx + p]; let m = -1, bd = 9; for (const o of L) { const d = Math.abs(n.y[o] - y); if (d <= .95 && d < bd) { bd = d; m = o; } }
+    if (m < 0 && k < 4 && !n.pont[a]) { for (const o of L) if (n.y[o] < y && y - n.y[o] < 6.6) m = o; if (m < 0) for (const o of L) if (n.y[o] > y && n.y[o] - y < 2.25) { m = o; break; } } if (m < 0 || (n.pont[m] && Math.abs(n.y[m] - y) > .95)) continue;
+    const y2 = n.y[m], plat = Math.abs(y2 - y) <= .95, ha = plat ? y : Math.max(y, y2), hb = plat ? y2 : ha, u = PAS8[k][1] * .36, v = PAS8[k][0] * .36; let bon = true; for (const h of plat ? [.62, 1.5] : y2 < y ? [.5, 1.5] : [1]) for (const s of [-1, 1]) if (bon && !traitLibre(x + u * s, ha + h, z - v * s, n.x[m] + u * s, hb + h, n.z[m] - v * s, .3)) bon = false; if (bon) n.v[a * 8 + k] = m; } }
+  n.vu = new Int32Array(T0); n.de = new Int32Array(T0); n.par = new Array(T0); n.file = new Int32Array(T0); n.tour = 0;
 }
 function noeudNef(n, x, y, z) { // l'endroit praticable le plus proche
-  const i0 = Math.floor((x - X0) / MN), j0 = Math.floor((z - Z0) / MN); let m = -1, bd = 1e9; for (let r = 0; r < 5; r++) { for (let j = j0 - r; j <= j0 + r; j++) for (let i = i0 - r; i <= i0 + r; i++) { if (i < 0 || j < 0 || i >= NX || j >= NZ || Math.max(Math.abs(i - i0), Math.abs(j - j0)) !== r) continue; for (const o of n.col[j * NX + i]) { if (n.mat[o] && n.mat[o].mort) continue; const dy = n.y[o] - y, d = Math.hypot(n.x[o] - x, n.z[o] - z) + (dy > .9 ? dy * 4 : -dy * 1.5) * (Math.abs(dy) > .9 ? 1 : 0); if (d < bd) { bd = d; m = o; } } } if (m >= 0 && bd < (r + 1) * MN) break; } return m;
+  const i0 = Math.floor((x - n.x0) / n.mn), j0 = Math.floor((z - n.z0) / n.mn); let m = -1, bd = 1e9; for (let r = 0; r < (Monde.iles ? 9 : 5); r++) { for (let j = j0 - r; j <= j0 + r; j++) for (let i = i0 - r; i <= i0 + r; i++) { if (i < 0 || j < 0 || i >= n.nx || j >= n.nz || Math.max(Math.abs(i - i0), Math.abs(j - j0)) !== r) continue; for (const o of n.col[j * n.nx + i]) { if (n.mat[o] && n.mat[o].mort) continue; const dy = n.y[o] - y, d = Math.hypot(n.x[o] - x, n.z[o] - z) + (dy > .9 ? dy * 4 : -dy * 1.5) * (Math.abs(dy) > .9 ? 1 : 0); if (d < bd) { bd = d; m = o; } } } if (m >= 0 && bd < (r + 1) * n.mn) break; } return m;
 }
 function trajetNef(x, y, z, tx, ty, tz) {
-  const n = Monde.nav, a = noeudNef(n, x, y, z), b = noeudNef(n, tx, ty, tz), R = { x: tx, y: ty, z: tz, pts: null }; if (a < 0 || b < 0) return R; const noye = o => eauEn(n.x[o], n.y[o] + .5, n.z[o]) > n.y[o] + 1.5, nage = noye(a) || noye(b);
+  const n = Monde.nav, a = noeudNef(n, x, y, z), b = noeudNef(n, tx, ty, tz), R = { x: tx, y: ty, z: tz, pts: null }; if (a < 0 || b < 0) return R; const noye = o => Monde.bateau && eauEn(n.x[o], n.y[o] + .5, n.z[o]) > n.y[o] + 1.5, nage = noye(a) || noye(b);
   const t = ++n.tour, { vu, de, par, file } = n; let d = 0, f = 0; file[f++] = a; vu[a] = t; de[a] = -1;
   while (d < f && vu[b] !== t) { const o = file[d++]; const essaie = (m, e) => { if (m < 0 || vu[m] === t || (n.mat[m] && n.mat[m].mort) || (!nage && noye(m))) return; vu[m] = t; de[m] = o; par[m] = e; file[f++] = m; }; for (let k = 0; k < 8; k++) essaie(n.v[o * 8 + k], null); const p = n.plus.get(o); if (p) for (const [m, e] of p) if (!(e.mat && e.mat.mort)) essaie(m, e); }
   if (vu[b] !== t) return R; const L = []; for (let o = b; o >= 0; o = de[o]) L.push([n.x[o], n.y[o], n.z[o], o === a ? null : par[o]]); R.pts = L.reverse(); return R;
 }
-function droitNef(x, y, z, x2, z2) { const n = Monde.nav, k = Math.ceil(Math.hypot(x2 - x, z2 - z) / .7); for (let i = 1; i <= k; i++) { const c = colNef(x + (x2 - x) * i / k, z + (z2 - z) * i / k); if (c < 0) return false; let m = null; for (const o of n.col[c]) if (Math.abs(n.y[o] - y) < .95) m = n.y[o]; if (m === null) return false; y = m; } return true; }
+function droitNef(x, y, z, x2, z2) { const n = Monde.nav, k = Math.ceil(Math.hypot(x2 - x, z2 - z) / .7); for (let i = 1; i <= k; i++) { const c = colNav(n, x + (x2 - x) * i / k, z + (z2 - z) * i / k); if (c < 0) return false; let m = null; for (const o of n.col[c]) if (Math.abs(n.y[o] - y) < .95) m = n.y[o]; if (m === null) return false; y = m; } return true; }
 function suitTrajetNef(T, p) { // le point visé : [x, z, échelle éventuelle, faut-il sauter]
   const L = T.pts; if (!L || !L.length) return null; let k = 0, bd = 1e9; for (let i = 0; i < Math.min(L.length, 12); i++) { if (i && L[i][3]) break; const d = Math.hypot(L[i][0] - p.x, L[i][2] - p.z) + Math.abs(L[i][1] - p.y) * 1.5; if (d < bd) { bd = d; k = i; } } if (k) L.splice(0, k);
   if (L.length < 2) return [T.x, T.z, null, false]; const e = L[1][3]; if (e) return [e.x - e.nx * 1.3, e.z - e.nz * 1.3, e, false];

@@ -123,14 +123,14 @@ function appui(x, y, z) { // le sol sous des pieds situés à la hauteur y
     const t = dessusConstruction(c, x, z);
     if (t !== null && t > best && y >= t - .8) { best = t; obj = c; }
   }
-  if (Monde.bateau) { const t = appuiNef(x, y, z, best); if (t > best) { best = t; obj = null; } }
+  if (Monde.bateau) { const t = appuiNef(x, y, z, best); if (t > best) { best = t; obj = null; } } else if (Monde.iles) { const p = appuiCiel(x, y, z, best); if (appuiCiel.y > best) { best = appuiCiel.y; obj = p; } }
   support.y = best; support.objet = obj; return support;
 }
 const evase = (t, k) => 1 + (k - 1) * Math.pow(1 - t, 3) + .22 * Math.pow(t, 4); // profil d'un pied, large en bas et en haut
 const rayonPied = (g, y) => g.r * evase(Math.min(1, Math.max(0, (y - g.y) / (g.h * 1.09))), 1.5);
 const dessous = t => (1 - t) * .22 - .16 * Math.sin(t * Math.PI); // creux sous un chapeau, en part de sa hauteur
 function solide(x, y, z, saufMaison) { // un point est-il dans le décor ?
-  if (y < hauteur(x, z) || (Monde.bateau && solideNef(x, y, z))) return true;
+  if (y < hauteur(x, z) || (Monde.bateau && solideNef(x, y, z)) || (Monde.iles && solideCiel(x, y, z))) return true;
   if (Monde.boite && (Math.abs(x) > Monde.boite || Math.abs(z) > Monde.boite || y > Monde.plafond)) return true;
   for (const b of blocsPres(x, z)) if (!b.mort && y > b.y0 && y < haut(b, x, z) && dansBloc(b, x, z, 0)) return true;
   for (const g of Monde.geants) {
@@ -209,7 +209,7 @@ function pousseHorsMurs(p, r) { // pieds et murs repoussent les personnages
     const ex = b.hx + r - Math.abs(dx), ez = b.hz + r - Math.abs(dz); if (ex < ez) p.x += dx < 0 ? -ex : ex; else p.z += dz < 0 ? -ez : ez;
   }
   if (Monde.boite) { const m = Monde.boite - r - .3; p.x = Math.min(m, Math.max(-m, p.x)); p.z = Math.min(m, Math.max(-m, p.z)); return; }
-  if (Monde.bateau) { pousseNef(p, r); return; } if (Monde.parcours) return;
+  if (Monde.bateau) { pousseNef(p, r); return; } if (Monde.iles) { pousseCiel(p, r); return; } if (Monde.parcours) return;
   const d = Math.hypot(p.x, p.z); if (d > RAYON_ILE) { p.x *= RAYON_ILE / d; p.z *= RAYON_ILE / d; }
 }
 

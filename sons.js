@@ -21,7 +21,7 @@ const Sons = {
   bruit(freq, duree, vol = .3) {
     if (!this.ctx || !this.actif || vol < .01) return;
     const t = this.ctx.currentTime, s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
-    s.buffer = this.souffle; f.type = 'lowpass'; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(90, t + duree);
+    s.buffer = this.souffle; s.loop = duree > 2; f.type = 'lowpass'; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(90, t + duree);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + duree);
     s.connect(f).connect(g).connect(this.sortie); s.start(t); s.stop(t + duree);
   },
@@ -50,6 +50,7 @@ const Sons = {
       case 'fusee': this.bruit(1500, .6, .55 * v); this.note(160, 520, .4, .16 * v, 'sawtooth'); break;
       case 'gaz': this.bruit(5200, .1, .13 * v); break;
       case 'mitrailleuse': this.note(190, 70, .07, .4 * v, 'triangle'); this.bruit(1900, .06, .34 * v); break;
+      case 'rafale': this.bruit(520, 2.6, .5 * v); this.bruit(1300, 1.8, .22 * v); this.note(210, 420, 1.6, .05 * v); break;
       case 'boum': this.bruit(900, .8, .8 * v); this.note(110, 30, .7, .6 * v, 'triangle'); break;
       case 'craque': this.bruit(1500, .5, .55 * v); this.note(190, 60, .6, .35 * v, 'sawtooth'); break;
       case 'plouf': this.bruit(1100, .35, .3 * v); this.note(260, 110, .2, .16 * v); break;

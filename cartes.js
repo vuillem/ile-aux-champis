@@ -1,13 +1,13 @@
 'use strict';
-// Choix de la carte, puis les deux cartes faites de blocs : la course et la maison géante. Le bateau est dans bateau.js.
-const CARTES = { ile: { nom: "L'île", type: 'bataille' }, course: { nom: 'La course', type: 'course' }, maison: { nom: 'La maison géante', type: 'bataille' }, bateau: { nom: 'Le bateau', type: 'bataille' } };
+// Choix de la carte, puis les deux cartes faites de blocs : la course et la maison géante. Le bateau est dans bateau.js, les îles du ciel dans ciel.js.
+const CARTES = { ile: { nom: "L'île", type: 'bataille' }, course: { nom: 'La course', type: 'course' }, maison: { nom: 'La maison géante', type: 'bataille' }, bateau: { nom: 'Le bateau', type: 'bataille' }, ciel: { nom: 'Les îles du ciel', type: 'bataille' } };
 const cartesPretes = {};
 function chargeCarte(id, scene, semis = 20261) {
   if (Monde.id === id) return; if (Monde.groupe) Monde.groupe.visible = false;
   if (!cartesPretes[id]) {
-    Object.assign(Monde, { id, type: CARTES[id].type, groupe: new T.Group(), maisons: [], geants: [], rebonds: [], coffresFixes: [], blocs: [], grille: new Map(), mobiles: [], obstacles: [], maillesRebond: [], eau: null, plat: undefined, boite: 0, plafond: 0, parcours: null, etapes: null, dalles: [], arrivee: 0, vitrine: null, decors: null, bateau: false, niveaux: null, echelles: null, mats: null, mer: null, eauP: null, nav: null, ciel: true, brouillard: ['#ffe3ae', 55, 210] });
-    graine = semis; ({ ile: batitIle, course: batitCourse, maison: batitMaison, bateau: batitBateau })[id](Monde.groupe);
-    rangeBlocs(); if (Monde.bateau) Monde.nav = creeNavNef(); creeRebondsSiBesoin(); cartesPretes[id] = { ...Monde }; delete cartesPretes[id].constructions; scene.add(Monde.groupe);
+    Object.assign(Monde, { id, type: CARTES[id].type, groupe: new T.Group(), maisons: [], geants: [], rebonds: [], coffresFixes: [], blocs: [], grille: new Map(), mobiles: [], obstacles: [], maillesRebond: [], eau: null, plat: undefined, boite: 0, plafond: 0, parcours: null, etapes: null, dalles: [], arrivee: 0, vitrine: null, decors: null, bateau: false, niveaux: null, echelles: null, mats: null, mer: null, eauP: null, nav: null, vide: undefined, iles: null, ponts: null, grillePonts: null, tournants: null, ventVu: null, nuagesVus: null, teintesCiel: null, ciel: true, brouillard: ['#ffe3ae', 55, 210] });
+    graine = semis; ({ ile: batitIle, course: batitCourse, maison: batitMaison, bateau: batitBateau, ciel: batitCiel })[id](Monde.groupe);
+    rangeBlocs(); if (Monde.bateau) Monde.nav = creeNavNef(); else if (Monde.iles) Monde.nav = creeNavCiel(); creeRebondsSiBesoin(); cartesPretes[id] = { ...Monde }; delete cartesPretes[id].constructions; scene.add(Monde.groupe);
   } else Object.assign(Monde, cartesPretes[id]);
   Monde.groupe.visible = true;
 }
@@ -126,6 +126,7 @@ function tireCoffres() {
   const h = (a, b) => a + Math.random() * (b - a), mele = l => l.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]), L = [], loin = (x, z, d) => L.every(c => Math.hypot(c.x - x, c.z - z) > d);
   if (Monde.parcours) return mele(Monde.coffresFixes.slice()).slice(0, 5);
   if (Monde.bateau) { const hunes = Monde.coffresFixes.filter(c => c.y > NEF.P2 + 8); return mele(Monde.coffresFixes.filter(c => !hunes.includes(c))).slice(0, 40).concat(hunes); }
+  if (Monde.iles) return mele(Monde.coffresFixes.filter(c => !c.dehors)).slice(0, 25).concat(mele(Monde.coffresFixes.filter(c => c.dehors)).slice(0, 13));
   if (Monde.boite) {
     const nb = Math.max(...Monde.coffresFixes.map(c => c.boite === undefined ? 0 : c.boite)) + 1, B0 = mele(Array.from({ length: nb }, (_, i) => i)).slice(0, nb - 1), m = Monde.boite - 5; for (const c of Monde.coffresFixes) if (c.boite !== undefined && B0.includes(c.boite)) L.push(c);
     for (const c of mele(Monde.coffresFixes.filter(c => c.boite === undefined)).slice(0, 8)) L.push(c);

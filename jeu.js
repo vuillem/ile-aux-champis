@@ -54,7 +54,9 @@ const ZONES = [ // attente, durée du rétrécissement, nouveau rayon, dégâts 
   [50, 32, 68, 2], [28, 25, 40, 3], [22, 20, 20, 5], [15, 18, 8, 7], [12, 15, 0, 9]];
 // Le bateau : secondes avant l'iceberg, durée du naufrage, accélération par mât abattu, glissade sur le pont, secondes de répit avant de sombrer pour de bon, secondes entre l'iceberg et les premières explosions (sur la plateforme arrière), part du naufrage à partir de laquelle elles gagnent le reste du bateau, force des projections (on peut passer par-dessus bord), dégâts du feu par seconde
 const HEURE_CHOC = 34, DUREE_NAUFRAGE = 150, MAT_AVANCE = .06, MAT_VITESSE = .3, GLISSE = 6.5, VITESSE_ECHELLE = 4.2, STABLE = 75, HEURE_BOUM = 18, BOUM_PARTOUT = .5, PROJETTE = 1.3, BRULURE = { facile: 5, normal: 7, costaud: 9 }, SOUFFLE_BOUM = { facile: 28, normal: 36, costaud: 44 };
-const TAILLE_ZONE = { ile: 142, maison: 134 }; // rayon du premier cercle ; les trois suivants grandissent dans la même proportion
+// Les îles du ciel : secondes entre deux rafales, secondes d'annonce, durée, force (mètres par seconde), et part de la poussée à laquelle les adversaires résistent
+const VENT = { entre: [15, 30], annonce: 1.8, duree: 2.2, force: 3.2, tient: { facile: .75, normal: .9, costaud: 1 } };
+const TAILLE_ZONE = { ile: 142, maison: 134, ciel: 122 }; // rayon du premier cercle ; les trois suivants grandissent dans la même proportion
 const ENTRE_BOTS = .16, PETIT_ESPACE = 9; // dégâts entre adversaires, et rayon en mètres dans lequel tourne un campeur
 // Protections : une seule à la fois ; pare : part des dégâts des tirs et des explosions évitée ; allure : vitesse. Au hasard dans les coffres, ou à la boutique pour commencer avec.
 const PROTECTIONS = [null, { nom: 'Épaulettes', pare: .12, allure: 1, prix: 150 }, { nom: 'Gilet matelassé', pare: .2, allure: 1, prix: 300 }, { nom: 'Carapace', pare: .3, allure: .95, prix: 450 }, { nom: 'Jambières', pare: .16, allure: 1, prix: 200 }, { nom: 'Armure de chevalier', pare: .4, allure: .9, prix: 650 }, { nom: 'Bouclier de bois', ecu: true, prix: 350 }], PROTEC_COFFRE = .55, ECU_COFFRE = .14, ECU = 6; // toujours ajouter à la fin ; le bouclier s'ajoute à l'armure, mais ne sert qu'avec une arme à une main
@@ -85,7 +87,8 @@ const soleil = new T.DirectionalLight('#fff0cf', 2.5); soleil.castShadow = true;
 Object.assign(soleil.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 160 }); scene.add(soleil, soleil.target);
 const ciel = new T.Mesh(new T.SphereGeometry(600, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false,
   vertexShader: 'varying float h;void main(){h=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: 'varying float h;void main(){vec3 a=vec3(1.,.89,.68),b=vec3(.49,.85,.80),c=vec3(.10,.60,.70);float t=clamp(h,0.,1.);gl_FragColor=vec4(t<.3?mix(a,b,t/.3):mix(b,c,(t-.3)/.7),1.);}' }));
+  uniforms: { a: { value: new T.Vector3(1, .89, .68) }, b: { value: new T.Vector3(.49, .85, .8) }, c: { value: new T.Vector3(.1, .6, .7) } },
+  fragmentShader: 'uniform vec3 a,b,c;varying float h;void main(){float t=clamp(h,0.,1.);gl_FragColor=vec4(t<.3?mix(a,b,t/.3):mix(b,c,(t-.3)/.7),1.);}' }));
 scene.add(ciel);
 const nuages = new T.Group(); {
   const g = fusion([[0, 0, 0, 1], [1.1, -.15, .2, .75], [-1.1, -.2, 0, .7], [.4, .4, -.1, .7]].map(([x, y, z, s]) => P(PETITE, '#ffffff', x, y, z, s, s * .6, s)));
@@ -93,7 +96,7 @@ const nuages = new T.Group(); {
   for (let i = 0; i < 16; i++) { const m = new T.Mesh(g, mat), a = i / 16 * 6.283 + hasard(-.1, .1); m.position.set(sin(a) * 330, hasard(70, 170), cos(a) * 330); m.scale.setScalar(hasard(14, 30)); m.rotation.y = a; nuages.add(m); } scene.add(nuages);
 }
 function changeCarte(id) {
-  chargeCarte(id, scene); ciel.visible = nuages.visible = Monde.ciel; const [c, a, b] = Monde.brouillard; scene.fog.color.set(c); scene.fog.near = a; scene.fog.far = b; scene.background = new T.Color(c); dessineFond();
+  chargeCarte(id, scene); ciel.visible = Monde.ciel; nuages.visible = Monde.ciel && !Monde.iles; { const u = ciel.material.uniforms; [['a', 1, .89, .68], ['b', .49, .85, .8], ['c', .1, .6, .7]].forEach(([k, ...v], i) => { if (Monde.teintesCiel) { const q = Monde.teintesCiel[i]; v = [1, 3, 5].map(j => parseInt(q.slice(j, j + 2), 16) / 255); } u[k].value.set(...v); }); } const [c, a, b] = Monde.brouillard; scene.fog.color.set(c); scene.fog.near = a; scene.fog.far = b; scene.background = new T.Color(c); dessineFond();
 }
 
 /* ---------- particules ---------- */
@@ -191,17 +194,17 @@ const matFantome = new T.MeshBasicMaterial({ color: '#7dffe0', transparent: true
 const fantome = new T.Mesh(geoRampe, matFantome); fantome.visible = false; scene.add(fantome);
 
 // Un seul bouton : au sol une rampe, en haut d'une rampe une plateforme, sur une plateforme une rampe, en l'air une plateforme sous les pieds.
-const solBas = (x, z) => Monde.bateau ? (dedansNef(x, z) ? NEF.P2 : NEF.FOND) : hauteur(x, z); // le sol de référence : sur le bateau, le pont
+const solBas = (x, z) => Monde.bateau ? (dedansNef(x, z) ? NEF.P2 : NEF.FOND) : Monde.iles ? solCiel(x, z) : hauteur(x, z); // le sol de référence : sur le bateau, le pont
 function plan(p, angle) {
-  let r; const libre = Monde.bateau ? appui(p.x, p.y, p.z).y : hauteur(p.x, p.z), elan = !p.sol && p.derniere && S.temps - p.tDerniere < .5 && Monde.constructions.includes(p.derniere), c = elan ? p.derniere : p.support; // petit délai de grâce après avoir quitté une planche
+  let r; const libre = Monde.nav ? appui(p.x, p.y, p.z).y : hauteur(p.x, p.z), elan = !p.sol && p.derniere && S.temps - p.tDerniere < .5 && Monde.constructions.includes(p.derniere), c = elan ? p.derniere : p.support; // petit délai de grâce après avoir quitté une planche
   if (!elan && !p.sol && p.y - libre > 1) r = { type: 'plateforme', x: p.x, y: p.y - .2, z: p.z, a: angle };
   else if (!c || !c.type) r = { type: 'rampe', x: p.x + sin(angle) * 2.3, y: p.y - .05, z: p.z + cos(angle) * 2.3, a: angle };
   else if (c.type === 'rampe') r = { type: 'plateforme', x: c.x + sin(c.a) * COTE, y: c.y + MONTEE, z: c.z + cos(c.a) * COTE, a: c.a };
   else { const a = c.a + Math.round(ecart(angle, c.a) / (PI / 2)) * PI / 2; r = { type: 'rampe', x: c.x + sin(a) * COTE, y: c.y, z: c.z + cos(a) * COTE, a }; }
   r.base = c && c.type ? c : null;
-  if (Monde.parcours ? r.y > Monde.etapes[p.etape].haut + 9 : (Monde.bateau ? r.y > NEF.P2 + 28 : r.y - hauteur(r.x, r.z) > 28) || (Monde.boite ? max(abs(r.x), abs(r.z)) > Monde.boite - 2 || r.y > 34 : hypot(r.x, r.z) > RAYON_ILE + 2)) return null;
+  if (Monde.parcours ? r.y > Monde.etapes[p.etape].haut + 9 : (Monde.bateau ? r.y > NEF.P2 + 28 : r.y - solBas(r.x, r.z) > 28) || (Monde.iles ? hypot(r.x, r.z) > CIEL.R : Monde.boite ? max(abs(r.x), abs(r.z)) > Monde.boite - 2 || r.y > 34 : hypot(r.x, r.z) > RAYON_ILE + 2)) return null;
   if (Monde.constructions.some(o => hypot(o.x - r.x, o.z - r.z) < 1.8 && abs(o.y - r.y) < 1.4)) return null;
-  if (Monde.bateau && traverseNef(r)) return null;
+  if (Monde.bateau && traverseNef(r)) return null; if (Monde.iles && solide(r.x, r.y + (r.type === 'rampe' ? MONTEE / 2 : 0) + 1, r.z)) return null;
   const m = maisonIci(r.x, r.z, 7); if (m && r.y < m.y + HAUT_MUR && r.y > m.y - 3) return null;
   return r;
 }
@@ -216,7 +219,7 @@ function batit(r, p, id) {
   r.id = id; r.pv = PV_PLANCHE; r.par = p; r.t = 0;
   r.g = new T.Group(); r.g.position.set(r.x, r.y, r.z); r.g.rotation.y = r.a;
   r.mat = toon({ vertexColors: true }); const m = new T.Mesh(r.type === 'rampe' ? geoRampe : geoPlat, r.mat); m.castShadow = m.receiveShadow = true; r.g.add(m);
-  const sous = Monde.bateau ? appui(r.x, r.y - .3, r.z) : null, ys = sous ? sous.y : hauteur(r.x, r.z); if (sous && sous.objet) { if (sous.objet.mat && sous.objet.mat.blocs) r.surMat = sous.objet.mat; else if (sous.objet.type) r.sur = sous.objet; } // ce qui la porte : un mât ou une autre planche
+  const sous = Monde.nav ? appui(r.x, r.y - .3, r.z) : null, ys = sous ? sous.y : hauteur(r.x, r.z); if (sous && sous.objet) { if (sous.objet.mat && sous.objet.mat.blocs) r.surMat = sous.objet.mat; else if (sous.objet.type) r.sur = sous.objet; } // ce qui la porte : un mât ou une autre planche
   const h = r.y - ys + (r.type === 'rampe' ? MONTEE / 2 : 0) - .2; if (h > .6 && h < 30) { const t = new T.Mesh(geoTige, matCouleurs), haut = (r.type === 'rampe' ? MONTEE / 2 : 0) - .2; t.scale.set(1.35, h, 1.35); t.position.y = haut - h; t.castShadow = true; r.g.add(t); r.poteau = { m: t, pv: PV_POTEAU, bas: r.y + haut - h, haut: r.y + haut }; }
   scene.add(r.g); Monde.constructions.push(r); if (Monde.constructions.length > 170) detruit(Monde.constructions[0]);
   if (!p.sol && !p.distant) { const h = dessusConstruction(r, p.x, p.z); if (h !== null && p.y > h - 2.2 && p.y < h + .3) { p.vy = 0; p.y = h + .02; } }
@@ -235,9 +238,9 @@ const aie = (v, par) => { if (v.moi) { Sons.joue('aie'); $('rouge').style.opacit
 const prend = (p, arme) => { p.choix = arme; if (p.moi) armesHud(); else if (p.lien) { p.prise = arme; p.figeChoix = S.temps + .5; } };
 
 const attenue = p => S.moi ? max(0, 1 - hypot(p.x - S.moi.x, p.z - S.moi.z) / 55) : 0;
-const mur = new T.Mesh(new T.CylinderGeometry(1, 1, 90, 72, 1, true), new T.ShaderMaterial({ transparent: true, side: T.DoubleSide, depthWrite: false, uniforms: { t: { value: 0 } },
+const mur = new T.Mesh(new T.CylinderGeometry(1, 1, 90, 72, 1, true), new T.ShaderMaterial({ transparent: true, side: T.DoubleSide, depthWrite: false, uniforms: { t: { value: 0 }, bas: { value: -99 } },
   vertexShader: 'varying vec2 u;varying float h;void main(){u=uv;h=(modelMatrix*vec4(position,1.)).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: 'uniform float t;varying vec2 u;varying float h;void main(){float b=.5+.5*sin(u.x*180.+sin(h*.35+t*2.)*1.6);float a=.6*pow(1.-clamp(h/34.,0.,1.),1.4)*(.7+.3*step(.5,b));gl_FragColor=vec4(mix(vec3(.78,.2,.62),vec3(1.,.55,.78),step(.5,b)),a);}' }));
+  fragmentShader: 'uniform float t,bas;varying vec2 u;varying float h;void main(){float b=.5+.5*sin(u.x*180.+sin(h*.35+t*2.)*1.6);float a=.6*pow(1.-clamp(h/34.,0.,1.),1.4)*(.7+.3*step(.5,b))*smoothstep(bas,bas+9.,h);gl_FragColor=vec4(mix(vec3(.78,.2,.62),vec3(1.,.55,.78),step(.5,b)),a);}' }));
 mur.frustumCulled = false; mur.visible = false; scene.add(mur);
 
 function nettoie() {
@@ -254,12 +257,13 @@ function nouvellePartie() {
   const n = S.niveau.bots + 1, debut = Math.random() * 6.283, noms = NOMS.filter(n => !J.some(j => j.nom.toLowerCase() === n.toLowerCase()) && n.toLowerCase() !== garde.pseudo.toLowerCase()).sort(() => Math.random() - .5);
   // les joueurs partent loin les uns des autres ; dans la course, au milieu de la ligne
   const places = J.map((_, i) => Math.round(i * n / h)), rangs = [n >> 1, (n >> 1) + 1, (n >> 1) - 1].slice(0, h); for (let i = 0; i < n; i++) { if (!places.includes(i)) places.push(i); if (!rangs.includes(i)) rangs.push(i); }
-  const departs = Monde.bateau ? departsNef(n) : null; // les premiers, les plus éloignés entre eux, vont aux joueurs
+  const departs = Monde.bateau ? departsNef(n) : Monde.iles ? departsCiel(n) : null; // les premiers, les plus éloignés entre eux, vont aux joueurs
   for (let i = 0; i < n; i++) {
     const j = J[i], p = creePerso(j ? j.nom : noms[i - h], j ? j.skin : skins[i - h], !!j, i === 0), a = debut + places[i] / n * 6.283, r = j ? 104 : hasard(34, 114);
     p.x = sin(a) * r; p.z = cos(a) * r; p.y = j ? 48 : hasard(30, 55); p.a = a + PI; if (j) { p.planches = S.niveau.planches; p.pitch = -.35; if (j.lien) { p.distant = true; p.lien = j.lien; j.lien.p = p; } }
     if (Monde.boite) { const r2 = j ? 70 : hasard(34, 82); p.x = sin(a) * r2; p.z = cos(a) * r2; if (abs(p.x) < 5) p.x = 6; if (abs(p.z) < 5) p.z = 6; p.y = j ? 34 : hasard(22, 36); }
     if (Monde.bateau) { const [x, y, z] = departs[i]; Object.assign(p, { x, y, z, a: angleNef(x, y, z), pitch: 0, plane: false, sol: true, yAppui: y }); }
+    if (Monde.iles) { const [x, y, z] = departs[i]; p.x = x; p.z = z; p.y = y + (j ? 44 : hasard(28, 48)); p.a = Math.atan2(-x, -z); }
     if (S.course) { const rang = rangs[i]; p.x = -7 + (rang % 6) * 2.8; p.z = -4 - (rang / 6 | 0) * 3; p.y = 0; p.a = 0; p.plane = false; p.pitch = -.12; p.vit = j ? 1 : S.niveau.course * hasard(.93, 1.06); p.planches = 0; p.pousseur = null; p.etape = 0; p.yEtape = 0; }
     if (!j) { p.car = CARACTERES[MELANGE[S.cle][i - h]] || CARACTERES.debutant; if (!S.course) { p.planches = p.car.planches; const A = p.car.arme || ['ventouses', 'confettis', 'spores', 'glace']; if (Math.random() < (p.car.arme ? .8 : .55)) p.armes.push(A[Math.random() * A.length | 0]); } } else { p.car = CARACTERES.stratege; if (j.arme) { p.armes.push(j.arme); p.choix = j.arme; } }
     if (!S.course) protege(p, j ? j.protec : Math.random() < S.niveau.protege ? tireProtec() : 0); if (!S.course) prendEcu(p, j ? j.ecu : Math.random() < S.niveau.protege * .3); S.persos.push(p);
@@ -274,14 +278,16 @@ function nouvellePartie() {
   if (R.actif) lancePourTous(semis);
 }
 function prepareEcran() { // tout remettre à zéro à l'écran, au début d'une partie
-  S.temps = 0; S.etat = 'jeu'; S.place = 0; S.finie = 0; S.arrives = []; S.depart = S.course ? 3.2 : 0; S.limite = 0; S.portes = S.course ? 0 : 1; S.gel = false; S.fleche = null; S.cam = undefined; S.zoom = 0;
+  S.temps = 0; S.etat = 'jeu'; S.place = 0; S.finie = 0; S.arrives = []; S.depart = S.course ? 3.2 : 0; S.limite = 0; S.portes = S.course ? 0 : 1; S.gel = false; S.fleche = null; S.cam = undefined; S.zoom = 0; S.vent = null; S.ventA = hasard(16, 26);
   for (const b of Monde.blocs) if (b.m && b.porte !== undefined) { b.mort = false; b.touche = null; b.m.visible = true; }
   entree.joy = null; entree.tir = entree.saut = false; aides = 0;
   $('journal').textContent = ''; $('annonce').classList.remove('la'); $('message').classList.remove('la'); $('menu').hidden = $('fin').hidden = $('pause').hidden = $('plusieurs').hidden = $('boutique').hidden = $('pseudo').hidden = true; $('hud').hidden = false; mur.visible = !S.course && !Monde.bateau; $('noye').style.opacity = 0; S.tremble = 0; $('hud').classList.toggle('course', S.course); $('hud').classList.remove('spectateur'); $('b-construit').hidden = S.course; S.tIcone = null; vitrine(false);
   armesHud(); garde.parties++; sauve();
 }
+// les îles du ciel : le dernier cercle se ferme sur une île, à un endroit où l'on tient debout dehors
+function finCiel() { const I = Monde.iles[Math.random() * Monde.iles.length | 0]; let best = { x: I.x, z: I.z }, bs = -1; for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283, d = Math.random() * I.r * .6, x = I.x + sin(a) * d, z = I.z + cos(a) * d; let s = 0; for (let k = 0; k < 17; k++) { const q = k * PI / 4, r = k ? k < 9 ? 2.5 : 5 : 0, u = x + sin(q) * r, v = z + cos(q) * r; if (abs(appui(u, 60, v).y - I.y) < 2) s++; } if (s > bs) { bs = s; best = { x, z }; } } return best; }
 function finEnPiece() { // dans la maison, la partie finit dans une des 4 pièces, loin des cloisons et là où le sol est dégagé
-  if (!Monde.boite) return null;
+  if (Monde.iles) return finCiel(); if (!Monde.boite) return null;
   const sx = Math.random() < .5 ? -1 : 1, sz = Math.random() < .5 ? -1 : 1, l = [];
   for (let i = 0; i < 90; i++) { const x = sx * hasard(20, Monde.boite - 20), z = sz * hasard(20, Monde.boite - 20); let libre = 0; for (let k = 0; k < 33; k++) { const r = k ? 2.5 * (1 + (k - 1 >> 3)) : 0, a = k * PI / 4; if (appui(x + sin(a) * r, Monde.plafond - 1, z + cos(a) * r).y < .5) libre++; } l.push({ x, z, libre }); }
   l.sort((a, b) => b.libre - a.libre); return l[Math.random() * 6 | 0];
@@ -311,6 +317,17 @@ const horsZone = p => Monde.bateau ? eauEn(p.x, p.y + 1.5, p.z) > p.y + 1.55 || 
 /* ---------- mouvement ---------- */
 /* ---------- dégâts de chute (sauf dans la course) ---------- */
 const CHUTE_SURE = 6.6, CHUTE_MORTELLE = 14.4, CHUTE = [[CHUTE_SURE, 0], [9, 25], [12, 55], [15, 90]]; // hauteur en mètres, points perdus ; un étage = 3 m, avec un peu de marge pour les pentes
+/* ---------- les îles du ciel : le vent, et le vide ---------- */
+const forceVent = () => { const V = S.vent; if (!V) return 0; const t = S.temps - V.t0; return t < 0 || t > V.duree ? 0 : min(1, t / .5, (V.duree - t) / .6); };
+function souffleVent(a, t0) { S.vent = { a, t0, duree: VENT.duree }; S.ventDit = false; } // la rafale commence à l'heure t0
+function majVent(dt) {
+  const V = S.vent; if (V) { if (!S.ventDit) { S.ventDit = true; message('Le vent se lève : éloigne-toi du bord !', 2.6); Sons.joue('rafale', .7); } if (S.temps > V.t0 + V.duree) S.vent = null; }
+  if (invite()) return; if (!S.vent && S.temps > S.ventA) { S.ventA = S.temps + VENT.annonce + VENT.duree + hasard(...VENT.entre); souffleVent(Math.random() * 6.283, S.temps + VENT.annonce); if (R.hote) R.tous('vent', rond3(S.vent.a), rond3(S.vent.t0)); }
+  for (const p of S.persos) if (p.vivant && !p.plane && p.y < Monde.vide) { const d = p.dernier; elimine(p, d && d.par !== p && S.temps - d.t < 6 ? d.par : null, false, 'vide'); }
+}
+function pousseVent(p, dt) { // à l'abri d'un toit, on ne le sent pas ; en l'air, il pousse plus fort
+  const f = forceVent(); if (!f || p.bloque > 0) return; if ((p.tAbri = (p.tAbri || 0) - dt) <= 0) { p.tAbri = .15; p.abrite = abriteCiel(p); } if (p.abrite) return; const v = VENT.force * f * (p.sol ? 1 : 1.35) * dt; p.x += sin(S.vent.a) * v; p.z += cos(S.vent.a) * v;
+}
 const degatsChute = h => { if (!(h > CHUTE_SURE)) return 0; for (let i = 1; i < CHUTE.length; i++) { const [a, d] = CHUTE[i - 1], [b, e] = CHUTE[i]; if (h < b) return d + (e - d) * (h - a) / (b - a); } return CHUTE[CHUTE.length - 1][1]; };
 const coutChute = (h, casseur) => degatsChute(h) * (S.cle === 'facile' ? .5 : 1) * (casseur ? .5 : 1); // tour détruite par un autre : moitié moins
 function atterrit(p, h) { // la hauteur se compte depuis le dernier appui : un saut n'ajoute rien
@@ -341,11 +358,12 @@ function bouge(p, dt) {
   if (p.bloque > 0) { p.bloque -= dt; v = p.kx = p.kz = 0; } if (aTerre(p)) v = 0; else if (p.geste === 5) v *= .4; if (p.lunette > 0) v *= .4;
   if (p.sonne > 0) { p.sonne -= dt; v *= .15; } if (p.gele > 0) { p.gele -= dt; v *= .45; if (Math.random() < dt * 9) eclat(p.x, p.y + 1, p.z, '#dff6ff', 1, 2, .12, .5); } const frein = Math.exp(-dt * (p.lance ? 1.2 : 2.6)); p.kx *= frein; p.kz *= frein;
   if (p.support && p.support.tapis) p.z += p.support.tapis * dt; if (p.support && p.support.tapisX) p.x += p.support.tapisX * dt; if (p.support && p.support.ampl) p.x += p.support.dx;
-  p.rx = p.mx * v + p.kx; p.rz = p.mz * v + p.kz; p.x += p.rx * dt; p.z += p.rz * dt; if (Monde.bateau && p.sol && !p.plane) { const Q = Monde.eauP; p.x += Q.ta * GLISSE * dt; p.z += Q.tb * GLISSE * dt; } pousseHorsMurs(p, .42);
+  p.rx = p.mx * v + p.kx; p.rz = p.mz * v + p.kz; p.x += p.rx * dt; p.z += p.rz * dt; if (Monde.bateau && p.sol && !p.plane) { const Q = Monde.eauP; p.x += Q.ta * GLISSE * dt; p.z += Q.tb * GLISSE * dt; } if (Monde.iles) { pousseVent(p, dt); if (p.plane) porteCiel(p, dt); } pousseHorsMurs(p, .42);
   if (Monde.bateau && plafondNef(p.x, p.y, p.z) !== null && plafondNef(x0, p.y, z0) === null) { if (plafondNef(p.x, p.y, z0) === null) p.z = z0; else if (plafondNef(x0, p.y, p.z) === null) p.x = x0; else { p.x = x0; p.z = z0; } } // le bord d'un plancher arrête le corps
   const avant = p.sol; p.vy -= GRAVITE * dt;
   if (p.nage) p.vy = nageVers(p, eau, dt); else if (eau > .5 && !avant) { if (p.vy < -7) { eclat(p.x, p.y + eau, p.z, ['#ffffff', '#9fe3ee'], 14, 5, .16); Sons.joue('plouf', attenue(p)); } p.plane = false; p.vy += GRAVITE * .8 * min(1, eau / 1.4) * dt; if (p.vy < -2.4) p.vy += (-2.4 - p.vy) * min(1, dt * 9); p.yAppui = p.y; } // l'eau freine la chute et porte un peu
-  if (p.plane) p.vy = max(p.vy, p.y - solBas(p.x, p.z) > 14 ? -8.5 : -5.5);
+  if (p.plane) { p.vy = max(p.vy, p.y - solBas(p.x, p.z) > 14 ? -8.5 : -5.5); if (Monde.iles) porteCiel(p, 0); }
+  if (Monde.iles && p.vy > 0 && solideCiel(p.x, p.y + 1.85 + p.vy * dt, p.z)) p.vy = 0;
   if (p.vy > 0) for (const b of blocsPres(p.x, p.z)) if (!b.mort && p.y < b.y0 && p.y + 1.85 + p.vy * dt > b.y0 && dansBloc(b, p.x, p.z, .1)) p.vy = 0;
   if (Monde.plafond && p.y > Monde.plafond - 3) p.vy = min(p.vy, 0);
   p.y += p.vy * dt; if (Monde.bateau) { const c = plafondNef(p.x, p.y, p.z); if (c !== null) { p.y = c - 1.83; p.vy = min(0, p.vy); } } const s = appui(p.x, p.y + (p.vy < 0 ? -p.vy * dt : 0), p.z);
@@ -658,7 +676,7 @@ function blesse(v, d, par, doux = false, reste1 = false) { // doux : gaz, sans s
   if (par && !doux && !reste1 && pareDeFace(v) && abs(ecart(Math.atan2(par.x - v.x, par.z - v.z), v.a)) < 1.1) { d *= 1 - ECU_PARE; eclat(v.x + sin(v.a) * .6, v.y + 1.1, v.z + cos(v.a) * .6, ['#ffffff', '#ffd23c'], 4, 4, .1, .3); }
   if (reste1) d = min(d, v.pv + v.bouclier - 1); if (d <= 0) return;
   const b = min(v.bouclier, d); v.bouclier -= b; v.pv -= d - b; v.flash = .15;
-  if (par) { v.ia.agresseur = par; v.ia.tAgr = 3; }
+  if (par) { v.ia.agresseur = par; v.ia.tAgr = 3; v.dernier = { par, t: S.temps }; }
   if (par && par.moi) { chiffre(v, Math.round(d), b > 0); Sons.joue('touche'); } else if (par && par.lien) R.vers(par.lien, 'num', num(v), Math.round(d), b > 0);
   aie(v, par);
   if (S.course && par && !(v.sonne > 0)) { const x2 = v.x - par.x, z2 = v.z - par.z, n = hypot(x2, z2) || 1; if (v.distant) R.vers(v.lien, 'elan', x2 / n * 1.6, z2 / n * 1.6); else { v.kx += x2 / n * 1.6; v.kz += z2 / n * 1.6; } }
@@ -667,14 +685,14 @@ function blesse(v, d, par, doux = false, reste1 = false) { // doux : gaz, sans s
 function elimine(v, par, soi = false, chute = false) {
   montreDodo(v, par, soi, chute); if (R.hote) R.tous('dodo', num(v), num(par), soi, chute);
   if (par) par.score++; const reste = S.persos.filter(p => p.vivant).length; v.place = reste + 1;
-  { const y = appui(v.x, v.y + .5, v.z).y, c = creeCoffre(v.x, y, v.z, 0, true); c.pour = par && par.humain ? par : null; c.protec = v.protec; c.ecu = v.ecu; if (R.hote) R.tous('sac', c.id, v.x, y, v.z, num(c.pour)); laisseArmes(v, par); }
+  if (chute !== 'vide') { const y = appui(v.x, v.y + .5, v.z).y, c = creeCoffre(v.x, y, v.z, 0, true); c.pour = par && par.humain ? par : null; c.protec = v.protec; c.ecu = v.ecu; if (R.hote) R.tous('sac', c.id, v.x, y, v.z, num(c.pour)); laisseArmes(v, par); }
   if (R.actif) { if (v.humain) dis(v, `Tu finis ${v.place}e. Tu peux regarder la suite.`, 6); if (reste <= 1 || !S.persos.some(p => p.vivant && p.humain)) finPourTous(); return; }
   if (v.humain) finit(reste + 1); else if (reste === 1 && S.moi.vivant) finit(1); else if (S.suite && reste <= 1) { const g = S.persos.find(p => p.vivant); if (g) annonce(`${g.nom} gagne !`); S.tSuite = 3; }
 }
 function montreDodo(v, par, soi, chute) {
   if (!v.vivant) return; v.vivant = false; v.pv = 0; v.fin = 2.2; if (v.bulle) scene.remove(v.bulle); v.bulle = new T.Mesh(geoBulle, matBulle); scene.add(v.bulle); v.para.visible = false; v.M.arme.visible = false;
   eclat(v.x, v.y + 1, v.z, [v.couleur, '#ffffff', '#ffe46b'], 20, 6, .22, .9); Sons.joue('dodo', v.moi ? 1 : attenue(v));
-  journal(soi ? (v.moi ? 'Tu as été pris dans ton explosion' : `${v.nom} a été pris dans son explosion`) : par ? `${par.moi ? 'Tu as' : par.nom + ' a'} envoyé ${v.moi ? 'ton perso' : v.nom} au dodo` : typeof chute === 'string' ? `${v.moi ? 'Tu as' : v.nom + ' a'} ${{ eau: 'bu la tasse', feu: 'eu trop chaud', boum: 'été soufflé par une explosion', mat: 'été assommé par un mât' }[chute] || 'coulé'}` : chute ? (v.moi ? 'Tu es tombé de trop haut' : `${v.nom} est tombé de trop haut`) : `${v.moi ? 'Tu es resté' : v.nom + ' est resté'} dans la brume`, par && par.moi);
+  journal(soi ? (v.moi ? 'Tu as été pris dans ton explosion' : `${v.nom} a été pris dans son explosion`) : par ? `${par.moi ? 'Tu as' : par.nom + ' a'} ${chute === 'vide' ? 'fait tomber' : 'envoyé'} ${v.moi ? 'ton perso' : v.nom} ${chute === 'vide' ? 'dans les nuages' : 'au dodo'}` : typeof chute === 'string' ? `${v.moi ? 'Tu as' : v.nom + ' a'} ${{ eau: 'bu la tasse', feu: 'eu trop chaud', boum: 'été soufflé par une explosion', mat: 'été assommé par un mât', vide: 'disparu dans les nuages' }[chute] || 'coulé'}` : chute ? (v.moi ? 'Tu es tombé de trop haut' : `${v.nom} est tombé de trop haut`) : `${v.moi ? 'Tu es resté' : v.nom + ' est resté'} dans la brume`, par && par.moi);
   if (par && par.moi) annonce(`${v.nom} fait dodo !`); if (v.moi) lacheTout();
 }
 function finit(place) {
@@ -798,11 +816,11 @@ function suitTour(b, dt) { // monte sa tour pièce par pièce (rampe, plateforme
 }
 // au bord d'une grande chute, un adversaire cherche un autre côté ; s'il n'y en a pas, il attend puis saute au moins haut
 function eviteChute(b, dx, dz) {
-  const I = b.ia, ref = b.sol ? b.y : b.yAppui, l = hypot(dx, dz), vide = (a, k = 1.3) => { const x = b.x + sin(a) * k, z = b.z + cos(a) * k; return rebondEn(x, appui(x, b.y + .5, z).y + .5, z, .3) ? 0 : ref - appui(x, b.y + .5, z).y; };
+  const I = b.ia, ref = b.sol ? b.y : b.yAppui, l = hypot(dx, dz), vide = (a, k = 1.3) => { const x = b.x + sin(a) * k, z = b.z + cos(a) * k; if (Monde.iles && !videEn(b, a, k)) { const h = ref - appui(x, b.y + .5, z).y; return h > 12 ? 0 : h; } return rebondEn(x, appui(x, b.y + .5, z).y + .5, z, .3) ? 0 : ref - appui(x, b.y + .5, z).y; };
   if (ref === undefined) return [dx, dz];
   const a0 = Math.atan2(dx, dz); if (vide(a0) <= CHUTE_SURE || vide(a0, 0) > CHUTE_SURE) { if (b.sol && S.temps - (I.bordA || 0) > 1.5) I.bord = 0; return [dx, dz]; }
-  if (!b.sol) return [0, 0]; if (!I.bord) I.bord = S.temps; I.bordA = S.temps;
-  if (horsZone(b) || S.temps - I.bord > 6) { let m = a0, bas = 1e9; for (let k = 0; k < 12; k++) { const a = k * PI / 6, h = vide(a, 2.6); if (h < bas) { bas = h; m = a; } } if (!horsZone(b) && bas >= CHUTE_MORTELLE && coutChute(bas) >= b.pv + b.bouclier) { I.bord = S.temps - 4; return [0, 0]; } I.ose = S.temps + 1.6; I.devie = 1.2; I.angle = m; I.bord = 0; return [sin(m), cos(m)]; }
+  if (!b.sol) return [0, 0]; if (!I.bord) I.bord = S.temps; I.bordA = S.temps; const abime = Monde.iles ? CHUTE_SURE * 3 : 1e9;
+  if (horsZone(b) || S.temps - I.bord > 6) { let m = a0, bas = 1e9; for (let k = 0; k < 12; k++) { const a = k * PI / 6, h = vide(a, 2.6); if (h < bas) { bas = h; m = a; } } if (bas > abime) { I.bord = S.temps - 4; return [0, 0]; } if (!horsZone(b) && bas >= CHUTE_MORTELLE && coutChute(bas) >= b.pv + b.bouclier) { I.bord = S.temps - 4; return [0, 0]; } I.ose = S.temps + 1.6; I.devie = 1.2; I.angle = m; I.bord = 0; return [sin(m), cos(m)]; }
   for (let k = 1; k < 7; k++) for (const s of [1, -1]) { const a = a0 + s * k * .5 * I.cote; if (vide(a) <= CHUTE_SURE) return [sin(a) * l, cos(a) * l]; }
   return [0, 0];
 }
@@ -831,7 +849,7 @@ function suitCampeur(p, dt) {
   // un joueur qui se déplace sans quitter un petit espace, quelle que soit son arme : on le compare à sa position moyenne récente
   if (p.humain && !p.plane) { if (p.centre === undefined) { p.centre = [p.x, p.z]; p.tCoin = 0; } const k = min(1, dt / 9); p.centre[0] += (p.x - p.centre[0]) * k; p.centre[1] += (p.z - p.centre[1]) * k; p.tCoin = hypot(p.x - p.centre[0], p.z - p.centre[1]) < PETIT_ESPACE ? p.tCoin + dt : max(0, p.tCoin - dt * 3); }
   if (!p.ancre || p.plane || hypot(p.x - p.ancre[0], p.z - p.ancre[1]) > 7) { p.ancre = [p.x, p.z]; p.tCampe = p.tHaut = 0; return; }
-  p.tHaut = p.y - solBas(p.x, p.z) > (Monde.bateau ? 8 : 3) ? p.tHaut + dt : max(0, p.tHaut - dt * 2); // perché au même endroit, quelle que soit son arme
+  p.tHaut = p.y - solBas(p.x, p.z) > (Monde.bateau ? 8 : Monde.iles ? 9 : 3) ? p.tHaut + dt : max(0, p.tHaut - dt * 2); // perché au même endroit, quelle que soit son arme
   if (ARMES[p.choix].pref >= 26 && S.temps - (p.tTir || -99) < 15) p.tCampe += dt; else p.tCampe = max(0, p.tCampe - dt); }
 /* passerelle d'assaut : une ligne droite de rampes, puis de plateformes, depuis le sol jusqu'à celui qui est perché */
 function traceVers(b, e) {
@@ -841,10 +859,10 @@ function traceVers(b, e) {
     for (let n = 0; n < 14 && bon && !pied; n++) {
       const rampe = n >= plats, m = 3.2 + 4 * n, y = rampe ? fin - MONTEE * (n - plats + 1) : fin, x = e.x + sx * m, q = e.z + sz * m;
       if (Monde.boite ? max(abs(x), abs(q)) > Monde.boite - 2.2 || y > 33 : hypot(x, q) > RAYON_ILE - 4) { bon = false; break; }
-      if (y - solBas(x, q) > 27) { bon = false; break; }
+      if (y - solBas(x, q) > 27 || (Monde.iles && !ileEn(x, q))) { bon = false; break; }
       for (let l = -1.6; l < 2 && bon; l += .8) { const h = rampe ? y + MONTEE * (2 - l) / 4 : y, u = x + sx * l, v = q + sz * l, sol = appui(u, h + 1.3, v).y; if (sol > h + .5 && !rampe) bon = false; for (const w of [-.55, .55]) for (const g of [.9, 1.7]) if (bon && h + g > sol + .5 && solide(u + sz * w, h + g, v - sx * w)) bon = false; }
       L.push({ type: rampe ? 'rampe' : 'plateforme', x, y, z: q, a: a + PI });
-      if (bon && rampe) { const u = x + sx * 2, v = q + sz * 2, sol = appui(u, y + MONTEE, v).y; if (sol > y - .3) { const d = 2 - min(3.2, max(0, (sol - y) / MONTEE * 4)) + .7; pied = { x: x + sx * d, z: q + sz * d }; if (sol < .3 && !Monde.boite || solide(pied.x, sol + 1, pied.z)) bon = false; } }
+      if (bon && rampe) { const u = x + sx * 2, v = q + sz * 2, sol = appui(u, y + MONTEE, v).y; if (sol > y - .3) { const d = 2 - min(3.2, max(0, (sol - y) / MONTEE * 4)) + .7; pied = { x: x + sx * d, z: q + sz * d }; if (sol < .3 && !Monde.boite && !Monde.iles || solide(pied.x, sol + 1, pied.z)) bon = false; } }
     }
     if (!bon || !pied || L.length > b.planches || hypot(pied.x - z.x, pied.z - z.z) > z.r - 3) continue;
     const c = hypot(pied.x - b.x, pied.z - b.z) + L.length * 1.5; if (c < bs) { bs = c; best = { e, ex: e.x, ez: e.z, ey: e.y, L: L.reverse(), pied, i: -1, t: 0, fin: S.temps + 6 + c / 3 }; }
@@ -863,23 +881,34 @@ function suitAssaut(b, dt) { // il pose chaque pièce en marchant sur la précé
   const n = hypot(dx + sin(f), dz + cos(f)) || 1; return [(dx + sin(f)) / n, (dz + cos(f)) / n];
 }
 // un butin au sol qui l'intéresse
-const accessible = (o, b) => Monde.bateau || o.y - b.y < 1.5 || (!Monde.boite && o.y - hauteur(o.x, o.z) < 1.5); // au sol, même en haut d'une colline
+const accessible = (o, b) => Monde.nav ? o.y > -20 : o.y - b.y < 1.5 || (!Monde.boite && o.y - hauteur(o.x, o.z) < 1.5); // au sol, même en haut d'une colline
 const butinPermis = (o, b) => S.butins.includes(o) && !b.armes.includes(o.arme) && (b.armes.length < MAX_ARMES || !!cede(b, o.arme)) && !reserve(o, b) && accessible(o, b);
 // une cachette proche : un endroit au sol que l'adversaire ne voit pas
 function cachette(b, e) {
   const z = S.zone; let best = null, bs = 1e9; const a0 = Math.random() * 6.283;
   for (let k = 0; k < 18; k++) {
     const a = a0 + k * 2.4, r = 2.5 + k * .55, x = b.x + sin(a) * r, y0 = b.y, q = b.z + cos(a) * r; if (hypot(x - z.x, q - z.z) > z.r * .95) continue;
-    const y = appui(x, y0 + 1, q).y; if (abs(y - y0) > 1.3 || y < .3 && !Monde.boite && !Monde.bateau || solide(x, y + .8, q)) continue;
+    const y = appui(x, y0 + 1, q).y; if (abs(y - y0) > 1.3 || y < .3 && !Monde.boite && !Monde.nav || solide(x, y + .8, q)) continue;
     const pres = hypot(x - e.x, q - e.z); if (pres < 5) continue; if (traitLibre(e.x, e.y + 1.5, e.z, x, y + 1.2, q, .3) && !plancheEntre(e.x, e.y + 1.5, e.z, x, y + 1.2, q)) continue;
     const s = r - min(pres, 20) * .15; if (s < bs) { bs = s; best = { x, z: q }; }
   } return best;
 }
 // un but au hasard dans le prochain cercle : partout, ou près du bord pour ceux qui aiment ça, plutôt du côté où il se trouve déjà
+const but = (b, x, z) => Monde.iles ? endroitCiel(x, z, max(S.zone.nr, 3) * .95, S.zone.nx, S.zone.nz) || { x: b.x, z: b.z, y: b.y } : { x, z, y: 0 };
 function flane(b) {
   if (Monde.bateau) { const N = S.nau; return abriNef(b, min(1, N.av + .15), N.sens, hasard(6, 60), N.av < .22 && Math.random() < .5) || { x: b.x, z: b.z, y: b.y }; }
   const I = b.ia, z = S.zone, R = max(z.nr, 2), bord = Math.random() < I.gout, a = Math.random() < .7 ? Math.atan2(b.x - z.nx, b.z - z.nz) + hasard(-1.1, 1.1) : Math.random() * 6.283, r = R * (bord ? hasard(.74, .94) : Math.sqrt(Math.random()) * .88), L = Monde.boite ? Monde.boite - 4 : 0;
-  let x = z.nx + sin(a) * r, q = z.nz + cos(a) * r; if (L) { x = max(-L, min(L, x)); q = max(-L, min(L, q)); } else { const k = hypot(x, q); if (k > RAYON_ILE - 12) { x *= (RAYON_ILE - 12) / k; q *= (RAYON_ILE - 12) / k; } } return { x, z: q, y: 0 };
+  let x = z.nx + sin(a) * r, q = z.nz + cos(a) * r; if (L) { x = max(-L, min(L, x)); q = max(-L, min(L, q)); } else { const k = hypot(x, q); if (k > RAYON_ILE - 12) { x *= (RAYON_ILE - 12) / k; q *= (RAYON_ILE - 12) / k; } } return but(b, x, q);
+}
+// au bord du vide, dans une rafale : il s'éloigne avant qu'elle arrive, puis marche contre elle
+const surCorde = b => { const o = b.support; if (!o || !o.pont) return false; const t = ((b.x - o.x0) * o.ux + (b.z - o.z0) * o.uz) / o.L; return t > o.g0 && t < o.g1; };
+const sauteBot = b => { if (Monde.iles && (b.support && b.support.pont || pres1Vide(b, 3.4))) return; saute(b); }; // près du vide, un adversaire ne saute pas au hasard
+function videEn(b, a, d) { // une chute dans les nuages l'attend-elle à moins de d mètres par là ? une rambarde ou une corde le retiendrait
+  if (surCorde(b)) return false; for (let l = min(.45, d); ; l = min(d, l + .45)) { const x = b.x + sin(a) * l, z = b.z + cos(a) * l; if (solide(x, b.y + .9, z)) return false; if (appui(x, b.y + .5, z).y < b.y - 12) return true; if (l >= d) return false; } }
+const pres1Vide = (b, d) => [0, 1, 2, 3, 4, 5, 6, 7].some(k => videEn(b, k * PI / 4, d));
+function tientBon(b, dx, dz) {
+  const a = S.vent.a, f = forceVent(), k = VENT.tient[S.cle]; if (b.abrite || !(videEn(b, a, 1.5) || videEn(b, a, 3.2) || videEn(b, a, 5))) return [dx, dz]; if (!f) { if (videEn(b, a + PI, 1.5) || Math.random() > k) return [dx, dz]; return [dx * .4 - sin(a) * .7, dz * .4 - cos(a) * .7]; }
+  const c = VENT.force * f / (VITESSE_BOT * S.niveau.vitesse) * k; dx -= sin(a) * c; dz -= cos(a) * c; const n = max(1, hypot(dx, dz)); return [dx / n, dz / n];
 }
 function pense(b, dt) {
   const I = b.ia, z = S.zone, C = b.car; if (I.gout === undefined) { I.gout = min(.95, C.bord * hasard(.5, 1.5)); I.sage = min(.95, C.prudence * hasard(.6, 1.4)); } I.t -= dt; I.tAgr -= dt; I.monte -= dt; I.devie -= dt;
@@ -895,7 +924,7 @@ function pense(b, dt) {
     }
     if (choix && choix !== avant && !(I.chasse && I.chasse.p === choix) && !(I.tAgr > 0 && I.agresseur === choix) && hypot(choix.x - b.x, choix.z - b.z) > 9 && z.nr > 12) { // un adversaire en vue : l'affronter, ou passer au large ?
       const faible = b.pv + b.bouclier < choix.pv + choix.bouclier - 25, occupe = !!choix.ia.cible && choix.ia.cible !== b;
-      if (Math.random() < C.evite * (faible ? 1.8 : 1) * (occupe ? .5 : 1)) { const e = Math.atan2(b.x - choix.x, b.z - choix.z) + hasard(-.9, .9); I.evite = choix; I.eviteT = S.temps + hasard(5, 9); const x = b.x + sin(e) * 16, q = b.z + cos(e) * 16; I.but = !Monde.bateau && hypot(x - z.nx, q - z.nz) < z.nr * .95 && (!Monde.boite || max(abs(x), abs(q)) < Monde.boite - 4) ? { x, z: q, y: 0 } : flane(b); choix = avant && avant.vivant && avant !== choix ? avant : null; }
+      if (Math.random() < C.evite * (faible ? 1.8 : 1) * (occupe ? .5 : 1)) { const e = Math.atan2(b.x - choix.x, b.z - choix.z) + hasard(-.9, .9); I.evite = choix; I.eviteT = S.temps + hasard(5, 9); const x = b.x + sin(e) * 16, q = b.z + cos(e) * 16; I.but = !Monde.bateau && hypot(x - z.nx, q - z.nz) < z.nr * .95 && (!Monde.boite || max(abs(x), abs(q)) < Monde.boite - 4) ? but(b, x, q) : flane(b); choix = avant && avant.vivant && avant !== choix ? avant : null; }
     }
     if (choix !== avant) { I.vu = 0; I.vuA = S.temps; } I.cible = choix;
     // tirer un peu, se cacher, ressortir : selon la prudence de chacun
@@ -909,8 +938,8 @@ function pense(b, dt) {
     const loin = (x, z2, y = b.y) => Monde.bateau ? surEau(plansEau(min(1, S.nau.av + .16), S.nau.sens), x, y + .5, z2) > y + .4 : hypot(x - z.nx, z2 - z.nz) > max(z.nr, 3) * .96;
     if (I.but && !I.but.g && !I.cible && hypot(I.but.x - b.x, I.but.z - b.z) < 2 && !loin(I.but.x, I.but.z, I.but.y) && b.sol && !(I.poste > S.temps) && z.phase < 4 && Math.random() < .25 + I.sage * .6) I.poste = S.temps + hasard(1, 2 + I.sage * 4); // arrivé : il monte la garde un moment
    
-    if (!I.but || I.but.ouvert || (I.but.g && !coffrePermis(I.but, b)) || (!I.but.butin && hypot(I.but.x - b.x, I.but.z - b.z) < 2 && !(Monde.bateau && abs(I.but.y - b.y) > 2.5)) || (!I.but.chasse && loin(I.but.x, I.but.z, I.but.y))) {
-      let best = null, bd = 55; if (z.phase < 3) for (const c of S.coffres) { const d = hypot(c.x - b.x, c.z - b.z) + abs(c.y - b.y) * (Monde.bateau ? 1 : 3); if (!c.ouvert && coffrePermis(c, b) && c.y - b.y < (Monde.boite ? 2 : 99) && d < bd && !loin(c.x, c.z, c.y)) { bd = d; best = c; } }
+    if (!I.but || I.but.ouvert || (I.but.g && !coffrePermis(I.but, b)) || (!I.but.butin && hypot(I.but.x - b.x, I.but.z - b.z) < 2 && !(Monde.nav && abs(I.but.y - b.y) > 2.5)) || (!I.but.chasse && loin(I.but.x, I.but.z, I.but.y))) {
+      let best = null, bd = 55; if (z.phase < 3) for (const c of S.coffres) { const d = hypot(c.x - b.x, c.z - b.z) + abs(c.y - b.y) * (Monde.nav ? 1 : 3); if (!c.ouvert && coffrePermis(c, b) && c.y - b.y < (Monde.boite ? 2 : 99) && d < bd && !loin(c.x, c.z, c.y)) { bd = d; best = c; } }
       I.but = best || flane(b);
     }
     // une arme laissée au sol par un éliminé
@@ -926,21 +955,21 @@ function pense(b, dt) {
       if (Math.random() < (touche ? .4 : p.humain ? .3 : .12)) { I.chasse = { p, fin: S.temps + 35, cote: Math.random() < .5 ? 1 : -1 }; I.poste = 0; I.cache = null; I.but = null; break; }
     }
     if (I.chasse && !choix && !(I.but && I.but.chasse && hypot(I.but.x - b.x, I.but.z - b.z) > 3 && S.temps < I.but.fin)) { // il s'approche en biais, pas dans l'axe du tir
-      const p = I.chasse.p, d = hypot(b.x - p.x, b.z - p.z), a = Math.atan2(b.x - p.x, b.z - p.z) + I.chasse.cote * (d > 30 ? .55 : .3), r = d > 16 ? d * .7 : 5; I.but = { x: p.x + sin(a) * r, z: p.z + cos(a) * r, y: Monde.bateau ? min(p.y, NEF.P3) : 0, chasse: true, fin: S.temps + 4 };
+      const p = I.chasse.p, d = hypot(b.x - p.x, b.z - p.z), a = Math.atan2(b.x - p.x, b.z - p.z) + I.chasse.cote * (d > 30 ? .55 : .3), r = d > 16 ? d * .7 : 5; I.but = { x: p.x + sin(a) * r, z: p.z + cos(a) * r, y: Monde.bateau ? min(p.y, NEF.P3) : Monde.iles ? p.y : 0, chasse: true, fin: S.temps + 4 };
     }
     // bâtir une passerelle jusqu'à celui qui campe en hauteur
     if (!I.tour && !I.pass && b.sol && b.planches > 3 && !(I.passT > S.temps) && S.temps > S.niveau.treve && z.phase < 4 && b.pv + b.bouclier >= C.fuite && Math.random() < S.niveau.assaut) { I.passT = S.temps + 1.5;
       const e = S.persos.filter(p => p !== b && p.vivant && !p.plane && p.tHaut > S.niveau.campe * .8 && p.y > b.y + 2.5 && !horsZone(p) && hypot(p.x - b.x, p.z - b.z) < 60 && !(p.humain && S.temps < S.niveau.repit) && S.persos.filter(o => o.vivant && o.ia.pass && o.ia.pass.e === p).length < min(2, S.niveau.chasseurs)).sort((m, n) => hypot(m.x - b.x, m.z - b.z) - hypot(n.x - b.x, n.z - b.z))[0];
       if (e) { I.pass = traceVers(b, e); if (I.pass) { I.sape = I.cache = null; I.poste = 0; } else I.passT = S.temps + 5; } }
-    if (I.pass && I.pass.i < 0) I.but = { ...I.pass.pied, y: 0, chasse: true, fin: S.temps + 2 };
+    if (I.pass && I.pass.i < 0) I.but = { ...I.pass.pied, y: Monde.iles ? solCiel(I.pass.pied.x, I.pass.pied.z) : 0, chasse: true, fin: S.temps + 2 };
     // casser la construction de celui qui est perché ou barricadé
     if (I.sape && (!tient(I.sape.c) || !I.sape.e.vivant || S.temps > I.sape.fin || I.tour || horsZone(b) || (I.tAgr > 2 && I.agresseur !== I.sape.e && I.agresseur && hypot(I.agresseur.x - b.x, I.agresseur.z - b.z) < 14))) { const cassee = !tient(I.sape.c); I.sape = null; I.sapeT = S.temps + (cassee ? hasard(.3, 1) : hasard(3, 6)); }
     if (!I.sape && !I.tour && !I.pass && !b.plane && !I.cache && !(I.sapeT > S.temps) && S.temps > S.niveau.treve) { I.sapeT = S.temps + hasard(.8, 1.6); if (Math.random() < C.sape * S.niveau.sape) { I.sape = chercheSape(b); if (I.sape) { I.poste = 0; b.choix = saperAvec(b); } } }
     // coincé contre un pied de champignon : on contourne
     const bouge2 = hypot(b.x - I.ox, b.z - I.oz); I.coince = bouge2 < .35 && !b.plane && !(I.poste > S.temps) && !I.sape && !b.grimpe && !(I.cache && I.cache.la) && !aTerre(b) ? I.coince + 1 : 0; I.ox = b.x; I.oz = b.z;
-    if (I.coince > 2) { I.devie = hasard(.5, 1); I.angle = Math.random() * 6.283; I.coince = 0; I.cache = null; saute(b); if (Math.random() < .3) I.but = null; }
+    if (I.coince > 2) { I.devie = hasard(.5, 1); I.angle = Math.random() * 6.283; I.coince = 0; I.cache = null; sauteBot(b); if (Math.random() < .3) I.but = null; }
     // bâtir une tour pour prendre de la hauteur
-    if (!I.tour && !I.pass && b.sol && C.tour && b.planches >= 4 && !horsZone(b) && !maisonIci(b.x, b.z, 11) && S.temps > (I.tourPas || 8) && (I.cible || C.etages[1] > 2) && Math.random() < C.tour * (I.cible ? .8 : .12)) {
+    if (!I.tour && !I.pass && b.sol && C.tour && b.planches >= 4 && !(Monde.iles && (b.support && b.support.pont || pres1Vide(b, 4.5))) && !horsZone(b) && !maisonIci(b.x, b.z, 11) && S.temps > (I.tourPas || 8) && (I.cible || C.etages[1] > 2) && Math.random() < C.tour * (I.cible ? .8 : .12)) {
       const a = I.cible ? Math.atan2(I.cible.x - b.x, I.cible.z - b.z) : Math.random() * 6.283; I.tourPas = S.temps + 14;
       if (construit(b, a)) I.tour = { p: Monde.constructions[Monde.constructions.length - 1], reste: min((b.planches + 1) >> 1, Math.round(hasard(...C.etages))) - 1, sens: Math.random() < .5 ? 1 : -1, t: 4 };
     }
@@ -951,7 +980,7 @@ function pense(b, dt) {
   let gx = I.but ? I.but.x : z.nx, gz = I.but ? I.but.z : z.nz; const noye = Monde.bateau && vaNoyer(b), urgent = horsZone(b) || noye || (!z.attente && hypot(b.x - z.x, b.z - z.z) > z.r - 5 && hypot(b.x - z.nx, b.z - z.nz) > z.nr * .95) || (C.anticipe && z.attente && z.t < 14 && z.phase < ZONES.length && hypot(b.x - z.nx, b.z - z.nz) > z.nr * .9); if (urgent) { I.cache = I.sape = I.chasse = I.pass = null; I.poste = 0; if (noye) { if (!I.abri || S.temps > I.abri.fin || hypot(I.abri.x - b.x, I.abri.z - b.z) < 1.5) { const q = abriNef(b, min(1, S.nau.av + .3), S.nau.sens); I.abri = q ? { ...q, fin: S.temps + 7 } : null; } if (I.abri) { gx = I.abri.x; gz = I.abri.z; } } else if (!I.but || hypot(I.but.x - z.nx, I.but.z - z.nz) > max(z.nr, 3) * .96) { const ex = b.x - z.nx, ez = b.z - z.nz, n = hypot(ex, ez) || 1, k = min(n, z.nr * (I.gout > .5 ? .85 : .6)) / n; gx = z.nx + ex * k; gz = z.nz + ez * k; } } // rejoindre le cercle par le plus court, sans forcément viser son centre
   const K = I.cache; if (K) { gx = K.x; gz = K.z; if (!K.la && hypot(K.x - b.x, K.z - b.z) < 1.3) { K.la = true; K.fin = S.temps + K.reste; }
     if (S.temps > K.fin || I.tour || b.plane || !K.de.vivant) { I.cache = null; I.cacheT = S.temps + hasard(2.5, 5.5) * (1.5 - I.sage); // il ressort sur le côté, là où on ne l'attend pas
-      if (K.de.vivant && !I.tour && !I.pass) { const a = Math.atan2(b.x - K.de.x, b.z - K.de.z) + I.cote * hasard(.5, 1.2), r = min(22, max(8, hypot(b.x - K.de.x, b.z - K.de.z) * .85)), x = K.de.x + sin(a) * r, q = K.de.z + cos(a) * r; if (b.pv + b.bouclier >= C.fuite && hypot(x - z.nx, q - z.nz) < z.nr * .95 && (!Monde.boite || max(abs(x), abs(q)) < Monde.boite - 4)) I.but = { x, z: q, y: 0 }; else I.but = null; } } }
+      if (K.de.vivant && !I.tour && !I.pass) { const a = Math.atan2(b.x - K.de.x, b.z - K.de.z) + I.cote * hasard(.5, 1.2), r = min(22, max(8, hypot(b.x - K.de.x, b.z - K.de.z) * .85)), x = K.de.x + sin(a) * r, q = K.de.z + cos(a) * r; if (b.pv + b.bouclier >= C.fuite && hypot(x - z.nx, q - z.nz) < z.nr * .95 && (!Monde.boite || max(abs(x), abs(q)) < Monde.boite - 4)) I.but = but(b, x, q); else I.but = null; } } }
   // passer par la porte pour entrer ou sortir d'une maison
   const ici = maisonIci(b.x, b.z, MUR + .2), la = maisonIci(gx, gz), m = ici !== la ? (la || ici) : null;
   if (m && b.y < m.y + 3) { const bon = dansPorte(m, b.x, b.z, .12); if (!bon || (ici && hypot(b.x - m.x, b.z - m.z) < 7)) { const r = ici ? 8 : bon ? 0 : 8.5; gx = m.x + sin(m.porte) * r; gz = m.z + cos(m.porte) * r; } }
@@ -961,18 +990,18 @@ function pense(b, dt) {
     const s = suitTrajet(I.trajet, b.x, b.z); if (s) { [gx, gz] = s; guide = true; }
   }
   let echelle = false;
-  if (Monde.bateau && !b.plane) { // sur le bateau : trajet par les couloirs, les escaliers et les échelles
-    const ty = noye && I.abri ? I.abri.y : I.cache ? b.y : I.but ? I.but.y || 0 : b.y;
+  if (Monde.nav && !b.plane) { // sur le bateau et les îles : trajet par les ponts, les couloirs, les escaliers et les échelles
+    const ty = noye && I.abri ? I.abri.y : I.cache ? b.y : I.but && gx === I.but.x ? I.but.y || 0 : Monde.iles ? solCiel(gx, gz) : I.but ? I.but.y || 0 : b.y;
     if ((b.sol || b.eau > .5) && !b.grimpe && (!I.trajet || !(I.trajetT > S.temps) || hypot(I.trajet.x - gx, I.trajet.z - gz) > 3 || abs(I.trajet.y - ty) > 3)) { I.trajet = trajetNef(b.x, b.y, b.z, gx, ty, gz); I.trajetT = S.temps + hasard(1.1, 1.7); }
-    if (b.grimpe) { gx = b.grimpe.x - b.grimpe.nx * 3; gz = b.grimpe.z - b.grimpe.nz * 3; echelle = guide = true; } else { const s = I.trajet && suitTrajetNef(I.trajet, b); if (s) { [gx, gz] = s; guide = true; echelle = !!s[2]; if (s[3] || b.nage) saute(b); } }
+    if (b.grimpe) { gx = b.grimpe.x - b.grimpe.nx * 3; gz = b.grimpe.z - b.grimpe.nz * 3; echelle = guide = true; } else { const s = I.trajet && suitTrajetNef(I.trajet, b); if (s) { [gx, gz] = s; guide = true; echelle = !!s[2]; if (s[3] || b.nage) sauteBot(b); } }
     if (b.nage) { const T1 = I.trajet && I.trajet.pts && I.trajet.pts[1], fond = dedansNef(b.x, b.z, .5) && b.y < NEF.P2 - 2; I.nageY = fond && T1 ? min(T1[1] + .5, b.y + b.eau - 1.22) : undefined; }
-    if (b.eau > .5 && !b.grimpe && !dedansNef(b.x, b.z)) { let m = null, bd = 1e9; for (const e of Monde.echelles) if (abs(e.nx) && e.y0 < 0) { const d = hypot(e.x - b.x, e.z - b.z) + (e.x * b.x < 0 ? 60 : 0); if (d < bd) { bd = d; m = e; } } gx = m.x - m.nx; gz = m.z; if (abs(b.z - m.z) > 1) gx = m.x + m.nx * 1.5; guide = echelle = true; } // tombé à la mer : vers l'échelle de coque la plus proche
+    if (Monde.bateau && b.eau > .5 && !b.grimpe && !dedansNef(b.x, b.z)) { let m = null, bd = 1e9; for (const e of Monde.echelles) if (abs(e.nx) && e.y0 < 0) { const d = hypot(e.x - b.x, e.z - b.z) + (e.x * b.x < 0 ? 60 : 0); if (d < bd) { bd = d; m = e; } } gx = m.x - m.nx; gz = m.z; if (abs(b.z - m.z) > 1) gx = m.x + m.nx * 1.5; guide = echelle = true; } // tombé à la mer : vers l'échelle de coque la plus proche
   }
   if (Monde.boite && !guide) { // en hauteur : viser les grandes ouvertures entre les pièces
     const sx = b.x < 0 ? -1 : 1, sz = b.z < 0 ? -1 : 1, tx = gx < 0 ? -1 : 1, tz = gz < 0 ? -1 : 1;
     if (sx !== tx) { const ok = abs(b.z - sz * Monde.boite / 2) < 9; gz = sz * Monde.boite / 2; gx = ok ? tx * 4 : sx * 6; } else if (sz !== tz) { const ok = abs(b.x - sx * Monde.boite / 2) < 9; gx = sx * Monde.boite / 2; gz = ok ? tz * 4 : sz * 6; }
   }
-  let dx = gx - b.x, dz = gz - b.z, d = hypot(dx, dz) || 1; dx /= d; dz /= d; if (d < (I.but && !I.cache && (I.but.butin || I.pass) || (Monde.bateau && guide) ? .3 : 1.2) || (I.poste > S.temps && !I.cible && !I.cache && !I.tour && !I.pass)) dx = dz = 0;
+  let dx = gx - b.x, dz = gz - b.z, d = hypot(dx, dz) || 1; dx /= d; dz /= d; if (d < (I.but && !I.cache && (I.but.butin || I.pass) || (Monde.nav && guide) ? .3 : 1.2) || (I.poste > S.temps && !I.cible && !I.cache && !I.tour && !I.pass)) dx = dz = 0;
   const Q = !urgent && !ici && !echelle ? I.sape : null, c = Q || b.grimpe || b.nage ? null : I.cible, garde2 = I.poste > S.temps && !c;
   if (Q) { // il vise le poteau ou la planche, à bonne distance, en se décalant
     Q.t += dt; const w = ARMES[b.choix], ex = Q.x - b.x, ey = Q.y - b.y - 1.2, ez = Q.z - b.z, e = hypot(ex, ez) || 1, loinDe2 = min(w.portee * .8, w.splash ? 17 : 20), k = e > loinDe2 ? 1 : e < (w.splash ? 8 : 5) ? -.8 : 0;
@@ -988,18 +1017,23 @@ function pense(b, dt) {
     if (I.vu > S.niveau.reaction * C.reaction && I.rafale > 0 && e < w.portee) {
       const t = e / w.vitesse, er = S.niveau.erreur * C.erreur * (.35 + e / 26), bx = ex + c.mx * 5 * t + hasard(-er, er) * .5, bz = ez + c.mz * 5 * t + hasard(-er, er) * .5, by = c.y - b.y - .15 + hasard(-er, er) * .22 + (w.chute ? .5 * w.chute * t * t : 0), n = hypot(bx, by, bz); tire(b, bx / n, by / n, bz / n);
     }
-    if (!I.tour && !I.pass && !w.fixe && Math.random() < dt * .35) saute(b);
+    if (!I.tour && !I.pass && !w.fixe && Math.random() < dt * .35) sauteBot(b);
   } else if (Q) { /* déjà tourné vers la construction */ } else if (dx || dz) b.a += ecart(Math.atan2(dx, dz), b.a) * min(1, dt * 8); else if (garde2) b.a += cos(S.temps * .9 + b.pas) * dt * 1.3; // il surveille autour de lui
   const tour = (I.tour && suitTour(b, dt)) || (I.pass && suitAssaut(b, dt)); if (tour) { [dx, dz] = tour; I.coince = 0; } else if (I.devie > 0) { dx = sin(I.angle); dz = cos(I.angle); }
-  if ((Monde.boite || Monde.bateau) && !echelle && !tour && !b.plane && (dx || dz) && !(guide && !(c && !urgent) && !(I.devie > 0))) { // longer les meubles
+  if ((Monde.boite || Monde.nav) && !echelle && !tour && !b.plane && (dx || dz) && !(guide && !(c && !urgent) && !(I.devie > 0))) { // longer les meubles
     I.contour -= dt; const a0 = Math.atan2(dx, dz), l = hypot(dx, dz), bloque = a => solide(b.x + sin(a) * 1.7, b.y + 1, b.z + cos(a) * 1.7);
     if (I.contour > 0 && !bloque(I.angleC)) { dx = sin(I.angleC) * l; dz = cos(I.angleC) * l; }
-    else if (bloque(a0)) { if (!solide(b.x + sin(a0) * 1.7, b.y + 2.4, b.z + cos(a0) * 1.7)) saute(b); else { if (!(I.memoire > S.temps)) I.sens = Math.random() < .5 ? 1 : -1; I.memoire = S.temps + 3; for (let k = 1; k < 7; k++) { const a = a0 + I.sens * k * .5; if (!bloque(a)) { I.angleC = a; I.contour = .3; dx = sin(a) * l; dz = cos(a) * l; break; } } } }
+    else if (bloque(a0)) { if (!solide(b.x + sin(a0) * 1.7, b.y + 2.4, b.z + cos(a0) * 1.7)) sauteBot(b); else { if (!(I.memoire > S.temps)) I.sens = Math.random() < .5 ? 1 : -1; I.memoire = S.temps + 3; for (let k = 1; k < 7; k++) { const a = a0 + I.sens * k * .5; if (!bloque(a)) { I.angleC = a; I.contour = .3; dx = sin(a) * l; dz = cos(a) * l; break; } } } }
   }
   if (Monde.bateau && !b.grimpe) { const f = fuitFeu(b); if (f) { [dx, dz] = f; echelle = false; } }
   if (S.mines.length && !echelle && !b.grimpe) for (const m of S.mines) { if (m.par !== b) continue; const x = b.x - m.x, z = b.z - m.z, d = hypot(x, z); if (d < FROLE_MINE + 1.6 && abs(b.y - m.y) < 2) { dx += x / (d || 1) * 1.8; dz += z / (d || 1) * 1.8; const n = hypot(dx, dz) || 1; dx /= n; dz /= n; } } // il s'écarte de ses propres mines
   if (!S.course && !echelle && (dx || dz) && !b.plane && !b.envol && !b.nage && !(I.ose > S.temps)) { [dx, dz] = eviteChute(b, dx, dz); }
+  if (S.vent && b.sol && !b.plane) [dx, dz] = tientBon(b, dx, dz);
   b.mx += (dx - b.mx) * min(1, dt * 8); b.mz += (dz - b.mz) * min(1, dt * 8);
+  if (Monde.iles && !b.sol && !b.plane && !b.envol) { // en l'air, il se rabat vers l'île s'il risque de la manquer
+    const x = b.x + b.kx * .4 + b.mx * 2.6, z = b.z + b.kz * .4 + b.mz * 2.6; if (appui(x, b.y + 1, z).y < CIEL.VIDE || appui(b.x, b.y + 1, b.z).y < CIEL.VIDE) { const I = ileProche(b.x, b.z), n = hypot(I.x - b.x, I.z - b.z) || 1; b.mx = (I.x - b.x) / n; b.mz = (I.z - b.z) / n; } }
+  if (Monde.iles && b.sol && !b.plane) { const l = hypot(b.mx, b.mz), a = Math.atan2(b.mx, b.mz); if (l > .05 && videEn(b, a, .6 + l * 1.1)) { b.mx = b.mz = 0; if (videEn(b, a, .7)) { b.mx = -sin(a) * .7; b.mz = -cos(a) * .7; } }
+    if (!(b.support && b.support.type)) { let x = 0, z = 0; for (let k = 0; k < 8; k++) if (videEn(b, k * PI / 4, .75)) { x -= sin(k * PI / 4); z -= cos(k * PI / 4); } const n = hypot(x, z); if (n > .1 && b.mx * x + b.mz * z < .5 * n) { b.mx = x / n * .5; b.mz = z / n * .5; } } } // il s'arrête net au bord
 }
 
 /* ---------- joueur ---------- */
@@ -1046,6 +1080,7 @@ function joue(p, dt) {
   if (S.tIcone !== (r ? r.type : '')) { S.tIcone = r ? r.type : ''; $('b-construit').dataset.type = r ? r.type : 'rampe'; $('b-construit').classList.toggle('non', !r); }
 }
 let aides = 0; const AIDES = {
+  ciel: [[.8, 'Pose-toi sur une île : dans les nuages, on est éliminé !'], [9, 'Les ponts et les passerelles relient les îles. Rien ne les casse.'], [18, 'Quand le vent se lève, éloigne-toi du bord ou entre dans une maison.'], [30, 'Dans les étages, des passerelles mènent aux autres maisons.']],
   ile: [[.8, 'Pouce gauche : avancer. Glisse à droite : regarder.'], [9, 'Fouille les maisons champignons !'], [18, 'Bouton marron : tu construis pour monter.'], [27, 'Saute sur les champignons jaunes : boing !']],
   course: [[.3, 'Cours jusqu\'à l\'arche dorée. Premier arrivé, gagné !'], [7, 'Fonce dans les autres pour les bousculer !'], [16, 'Si tu tombes, tu repars du dernier drapeau.']],
   maison: [[.8, 'Tu es minuscule ! Plane vers une boîte ou un meuble.'], [9, 'Fouille les boîtes : elles cachent des coffres.'], [18, 'Les piles de livres et les planches servent à grimper.']],
@@ -1079,7 +1114,7 @@ function anime(p, dt) {
 }
 function avance(dt) {
   if (S.etat !== 'jeu' || (R.actif && attend())) return; if (S.depart > 0) { const a = Math.ceil(S.depart); S.depart -= dt; const b = Math.ceil(S.depart); if (b !== a) { annonce(b > 0 ? String(b) : 'Partez !', true); Sons.joue(b > 0 ? 'touche' : 'coffre'); } }
-  S.temps += dt; if (R.actif) horloge(dt); if (S.course) majObstacles(dt, S.temps); else if (!invite()) majZone(dt); if (Monde.bateau) majNaufrage(dt); if (S.mines.length) majMines(dt); majPoison(dt);
+  S.temps += dt; if (R.actif) horloge(dt); if (S.course) majObstacles(dt, S.temps); else if (!invite()) majZone(dt); if (Monde.bateau) majNaufrage(dt); if (Monde.iles) majVent(dt); if (S.mines.length) majMines(dt); majPoison(dt);
   for (const p of S.persos) {
     if (p.vivant) {
       if (p.distant) { suitDistant(p, dt); if (invite()) { anime(p, dt); continue; } } else if (p.moi && !p.auto) joue(p, dt); else if (S.course) { if (S.depart <= 0) penseCourse(p, dt); } else if (!S.finie || !p.humain) pense(p, dt);
@@ -1137,12 +1172,12 @@ function armesHud(L = S.moi.armes, choix = S.moi.choix) {
 }
 let ech = 1; const carte = $('carte'), cx = carte.getContext('2d'), fond = document.createElement('canvas'); fond.width = fond.height = carte.width; const CW = carte.width, sx = x => CW / 2 - x * ech, sy = z => CW / 2 - (Monde.bateau ? z - 5 : z) * ech;
 function dessineFond() {
-  const c = fond.getContext('2d'); ech = CW / (Monde.bateau ? 236 : Monde.boite ? Monde.boite * 2.9 : RAYON_ILE * 2.19); c.globalAlpha = 1;
+  const c = fond.getContext('2d'); ech = CW / (Monde.bateau ? 236 : Monde.boite ? Monde.boite * 2.9 : Monde.iles ? 236 : RAYON_ILE * 2.19); c.globalAlpha = 1;
   if (Monde.boite) { // plan de la maison, vu de dessus
     c.fillStyle = '#6b4a35'; c.fillRect(0, 0, CW, CW); [[-1, -1, '#dda468'], [1, -1, '#d3e4df'], [-1, 1, '#c4a3dc'], [1, 1, '#f2cf7a']].forEach(([x, z, k]) => { c.fillStyle = k; const D = Monde.boite; c.fillRect(x > 0 ? sx(D) : CW / 2, z > 0 ? sy(D) : CW / 2, D * ech, D * ech); });
     for (const b of Monde.blocs) { const w = (b.r || b.hx) * ech, h = (b.r || b.hz) * ech, mur0 = b.y1 > 40; if (b.y0 > 20) continue; c.fillStyle = mur0 ? '#6b4a35' : 'rgba(110,65,35,.35)'; if (b.r) { c.beginPath(); c.arc(sx(b.x), sy(b.z), w, 0, 7); c.fill(); } else c.fillRect(sx(b.x) - max(w, mur0 ? 3 : 0), sy(b.z) - max(h, mur0 ? 3 : 0), 2 * max(w, mur0 ? 3 : 0), 2 * max(h, mur0 ? 3 : 0)); } return;
   }
-  if (Monde.parcours) return; if (Monde.bateau) { fondBateau(c); return; }
+  if (Monde.parcours) return; if (Monde.bateau) { fondBateau(c); return; } if (Monde.iles) { fondCiel(c, sx, sy, ech); return; }
   c.fillStyle = '#35bfc0'; c.fillRect(0, 0, CW, CW); for (let j = 0; j < CW; j += 3) for (let i = 0; i < CW; i += 3) { const h = hauteur((CW / 2 - i) / ech, (CW / 2 - j) / ech); if (h > .4) { c.fillStyle = h < 1.3 ? '#ffdf9a' : h < 5 ? '#6cc45c' : '#46a765'; c.fillRect(i, j, 3, 3); } }
   for (const g of Monde.geants) { c.fillStyle = COULEURS[g.v][0]; c.globalAlpha = .55; c.beginPath(); c.arc(sx(g.x), sy(g.z), g.R * ech * .8, 0, 7); c.fill(); }
 }
@@ -1152,6 +1187,7 @@ function dessineCarte() {
   if (!S.course) { cx.fillStyle = '#ffe14d'; cx.strokeStyle = '#6b3a1e'; cx.lineWidth = 2; for (const c of S.coffres) if (!c.ouvert && !c.sac && !c.maison && (Monde.boite || (hypot(c.x - p.x, c.z - p.z) < 45 && !(Monde.bateau && abs(c.y - p.y) > 4)))) { cx.beginPath(); cx.arc(sx(c.x), sy(c.z), 5, 0, 7); cx.fill(); cx.stroke(); } }
   if (Monde.bateau) { dessineEau(); } else { cx.fillStyle = 'rgba(200,50,150,.45)'; cx.beginPath(); cx.rect(0, 0, CW, CW); cx.moveTo(sx(z.x) + max(0, z.r * ech), sy(z.z)); cx.arc(sx(z.x), sy(z.z), max(0, z.r * ech), 0, 7, true); cx.fill('evenodd');
   cx.strokeStyle = '#fff'; cx.lineWidth = 4; if (z.phase < ZONES.length) { cx.setLineDash([9, 7]); cx.beginPath(); cx.arc(sx(z.nx), sy(z.nz), max(2, z.nr * ech), 0, 7); cx.stroke(); cx.setLineDash([]); } }
+  if (S.vent) { cx.save(); cx.translate(CW / 2, CW / 2); cx.rotate(-S.vent.a); cx.globalAlpha = .55; cx.strokeStyle = '#ffffff'; cx.lineWidth = 7; cx.beginPath(); for (const u of [-70, 0, 70]) { cx.moveTo(u, 50); cx.lineTo(u, -45); cx.moveTo(u - 15, -25); cx.lineTo(u, -47); cx.lineTo(u + 15, -25); } cx.stroke(); cx.restore(); } // sens du vent
   cx.save(); cx.translate(sx(p.x), sy(p.z)); cx.rotate(-p.a); cx.fillStyle = '#f0563f'; cx.strokeStyle = '#fff'; cx.lineWidth = 4; cx.beginPath(); cx.moveTo(0, -15); cx.lineTo(11, 11); cx.lineTo(0, 5); cx.lineTo(-11, 11); cx.closePath(); cx.stroke(); cx.fill(); cx.restore();
 }
 let tHud = 0;
@@ -1286,6 +1322,7 @@ const VERS_INVITE = {
   gaz(l, s) { S.moi.gazT = s; }, choc(l, dx, dz, f, h) { choc(S.moi, dx, dz, f, h); }, elan(l, x, z) { S.moi.kx += x; S.moi.kz += z; }, souleve(l, v, dx, dz, fort) { souleve(S.moi, v, dx, dz, fort); }, gele(l, s) { S.moi.gele = s; }, renait(l, assomme) { renait(S.moi, assomme); },
   boum(l, i, n, x, y, z, arme) { oteTir(qui(i), n); montreBoum({ x, y, z, arme }); }, tirNoye(l, i, n) { oteTir(qui(i), n); },
   usure(l, id, poteau, pv, i) { const c = planche(id); if (c) (poteau ? usePoteau : use)(c, pv, qui(i)); },
+  vent(l, a, t0) { if (Monde.iles && fini(a) && fini(t0)) souffleVent(a, t0); },
   mat(l, k, pv, cote, i) { const m = Monde.mats && Monde.mats[k]; if (m) useMat(m, pv, cote, qui(i)); }, alerte(l, x, y, z) { montreAlerte(x, y, z); }, detone(l, x, y, z) { montreDetone(x, y, z); }, feu(l, x, y, z, vie) { allume(x, y, z, vie); },
   ouvre(l, id, i) { const c = S.coffres[id]; if (c && qui(i)) montreOuvre(c, qui(i)); }, sac(l, id, x, y, z, i) { creeCoffre(x, y, z, 0, true).pour = qui(i); },
   protec(l, i, n) { if (qui(i)) protege(qui(i), n); }, ecu(l, i) { if (qui(i)) prendEcu(qui(i), true); },
@@ -1315,7 +1352,7 @@ function departJoueur(l) {
   journal(`${p.nom} est parti. L'ordinateur joue à sa place.`); R.tous('parti', num(p)); if (S.course ? S.persos.every(o => !o.humain || S.arrives.includes(o)) : !S.persos.some(o => o.humain && o.vivant)) finPourTous();
 }
 /* --- salon --- */
-const CARTES_NOMS = { ile: "L'île", course: 'La course', maison: 'La maison géante', bateau: 'Le bateau' }, NIVEAUX_NOMS = { facile: 'facile', normal: 'normal', costaud: 'costaud' };
+const CARTES_NOMS = { ile: "L'île", course: 'La course', maison: 'La maison géante', bateau: 'Le bateau', ciel: 'Les îles du ciel' }, NIVEAUX_NOMS = { facile: 'facile', normal: 'normal', costaud: 'costaud' };
 let tVeille = null; const veille = async () => { try { if (R.actif && navigator.wakeLock && !document.hidden) tVeille = await navigator.wakeLock.request('screen'); } catch (e) {} }; // l'écran de l'hôte ne doit pas s'éteindre
 function accueil(texte = '') { if (S.etat !== 'menu') menu(); $('menu').hidden = true; $('plusieurs').hidden = false; $('p-accueil').hidden = false; $('p-salon').hidden = true; $('p-etat').textContent = texte; if (tVeille) { tVeille.release().catch(() => {}); tVeille = null; } }
 function diffuseSalon() { if (!R.hote) return; const J = joueurs(); R.salon = { carte: garde.carte, niveau: garde.niveau, noms: J.map((j, i) => i ? j.nom : R.monNom) }; for (const l of R.liens) if (l.profil) R.vers(l, 'salon', { ...R.salon, toi: J.findIndex(j => j.lien === l) }); if (S.etat === 'menu') afficheSalon(); }
@@ -1428,7 +1465,8 @@ function dessine(dt, t) {
   majParticules(S.etat === 'pause' ? 0 : dt); placeCamera(dt, t); if (S.etat === 'jeu') majHud(dt);
   if (Monde.decors) { const q = S.etat === 'menu' ? 0 : S.vue && !S.moi.vivant ? S.vue.z : S.moi.z; let d = Monde.decors[0]; for (const o of Monde.decors) if (o.z - 6 < q) d = o; if (d.teinte === undefined) d.teinte = new T.Color(d.brume); scene.fog.color.lerp(d.teinte, min(1, dt * 1.2)); for (const m of Monde.lointains) m.visible = m.zDebut < camera.position.z + 235; if (S.decor !== d && S.etat === 'jeu') { S.decor = d; if (S.temps > 1) annonce(d.nom); } }
   tempsEau.value = t % 4000; ciel.position.copy(camera.position); nuages.rotation.set(0, t * .004, 0); ciel.quaternion.identity(); if (Monde.bateau && S.etat !== 'menu') { ciel.quaternion.setFromUnitVectors(v2.set(0, 1, 0), camera.up); nuages.quaternion.premultiply(ciel.quaternion); } if (Monde.bateau) { const c = camera.position, sous = S.etat === 'jeu' && eauEn(c.x, c.y, c.z) > c.y; if (sous !== S.sous) { S.sous = sous; $('noye').style.opacity = sous ? 1 : 0; ciel.visible = nuages.visible = !sous; const [k, a, f] = sous ? ['#2f9fb8', 2, 70] : Monde.brouillard; scene.fog.color.set(k); scene.fog.near = a; scene.fog.far = f; scene.background.set(k); } if (S.etat === 'menu') { if (Monde.eauP.a) Monde.eauP = plansEau(0, 1); majMer(dt); } } spores.position.set(camera.position.x, max(hauteur(camera.position.x, camera.position.z), camera.position.y - 9) + sin(t * .5), camera.position.z); spores.rotation.y = t * .03;
-  if (Monde.id === 'ile') Monde.eau.position.y = .35 + sin(t * .8) * .08; if (S.zone && mur.visible) { mur.position.set(S.zone.x, 40, S.zone.z); mur.scale.set(max(.01, S.zone.r), 1, max(.01, S.zone.r)); mur.material.uniforms.t.value = t; }
+  if (Monde.iles) { Monde.nuagesVus.maj(camera.position, t); const f = S.etat === 'jeu' && S.vent ? max(forceVent(), .3 * min(1, max(0, (S.temps - S.vent.t0 + VENT.annonce) * 1.5)) * (S.temps < S.vent.t0 ? 1 : 0)) : 0; Monde.ventVu.maj(camera.position, dt, S.vent ? S.vent.a : 0, f); for (const m of Monde.tournants) m.rotation.z = t * (.5 + f * 1.4); }
+  if (Monde.id === 'ile') Monde.eau.position.y = .35 + sin(t * .8) * .08; if (S.zone && mur.visible) { mur.position.set(S.zone.x, Monde.iles ? 34 : 40, S.zone.z); mur.scale.set(max(.01, S.zone.r), 1, max(.01, S.zone.r)); mur.material.uniforms.t.value = t; mur.material.uniforms.bas.value = Monde.iles ? -11 : -99; }
   Feu.dessine(S.etat === 'menu' ? [] : S.feux || [], scene, camera, S.temps || 0); rendu.render(scene, camera);
 }
 entree.apercu = 0; photographie(ORDRE_ARMES.map(a => { const g = new T.Group(), m = new T.Mesh(geoArmes[a], matDouble), b = new T.Box3().setFromBufferAttribute(geoArmes[a].attributes.position), c = b.getCenter(new T.Vector3()), l = b.getSize(new T.Vector3()); m.position.copy(c).negate(); g.add(m); g.rotation.set(.18, PI / 2 + .35, 0, 'XYZ'); return [a, g, max(l.y, l.z) * 2.15 + .25, 0]; }));

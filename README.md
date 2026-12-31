@@ -6,7 +6,7 @@ Petit jeu 3D pour enfants dans un monde de champignons, à jouer dans le navigat
 
 ## Le jeu
 
-- **Quatre cartes** : une bataille sur l'île, une bataille dans une maison géante où l'on est minuscule, une bataille sur un bateau qui coule, et une course d'obstacles : 19 épreuves tirées au sort parmi 24, à travers six décors (champignons, maison géante, port, banquise, jardin, forêt des lueurs) dont l'ordre change à chaque partie.
+- **Cinq cartes** : une bataille sur l'île, une bataille dans une maison géante où l'on est minuscule, une bataille sur un bateau qui coule, une bataille sur treize petites îles volantes reliées par des ponts (qui tombe dans les nuages est éliminé, et des rafales de vent poussent les joueurs), et une course d'obstacles : 19 épreuves tirées au sort parmi 24, à travers six décors (champignons, maison géante, port, banquise, jardin, forêt des lueurs) dont l'ordre change à chaque partie.
 - **Seul** contre 7, 11 ou 15 adversaires gérés par l'ordinateur, de cinq caractères différents (ils se cachent, contournent, bâtissent ou foncent, cassent les constructions, bâtissent des passerelles jusqu'à ceux qui campent en hauteur, délogent les tireurs embusqués et ceux qui restent dans un petit espace, ramassent les armes et les sacs des éliminés), sur trois niveaux : facile, normal, costaud.
 - **À plusieurs**, chacun pour soi, sur 3 appareils au maximum. Il n'y a ni discussion écrite ni vocale. Chacun peut choisir son pseudo (12 lettres au plus), gardé sur son appareil et montré aux autres joueurs de la partie.
 - **Batailles** : fouiller les maisons et les coffres, construire des rampes et des plateformes, rester dans le cercle. Le dernier debout gagne.
@@ -48,6 +48,8 @@ Aucune installation : servir le dossier tel quel (GitHub Pages, par exemple).
 - `eau.js` : aspect de la mer et de l'eau
 - `cartes.js` : choix de la carte, course, maison géante, place des coffres
 - `bateau.js` : le bateau, la mer, et les trajets des adversaires à travers les étages. Durées et dégâts du naufrage sont en haut de `jeu.js`.
+- `ciel.js` : les îles du ciel (îles, ponts, maisons à étages, passerelles, trajets des adversaires)
+- `nuages.js` : mer de nuages, cumulus et traits de vent, dessinés par la carte graphique
 - `feu.js` : flammes, fumée, étincelles et lueur au sol, dessinées par la carte graphique en un seul appel.
 - `personnages.js` : tenues, armes-jouets, animation
 - `sons.js` : effets sonores synthétisés
