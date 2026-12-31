@@ -7,7 +7,7 @@ function chargeCarte(id, scene, semis = 20261) {
   if (!cartesPretes[id]) {
     Object.assign(Monde, { id, type: CARTES[id].type, groupe: new T.Group(), maisons: [], geants: [], rebonds: [], coffresFixes: [], blocs: [], grille: new Map(), mobiles: [], obstacles: [], maillesRebond: [], eau: null, plat: undefined, boite: 0, plafond: 0, parcours: null, etapes: null, dalles: [], arrivee: 0, vitrine: null, decors: null, bateau: false, niveaux: null, echelles: null, mats: null, mer: null, eauP: null, nav: null, vide: undefined, iles: null, ponts: null, grillePonts: null, tournants: null, ventVu: null, nuagesVus: null, teintesCiel: null, ciel: true, brouillard: ['#ffe3ae', 55, 210] });
     graine = semis; ({ ile: batitIle, course: batitCourse, maison: batitMaison, bateau: batitBateau, ciel: batitCiel })[id](Monde.groupe);
-    rangeBlocs(); if (Monde.bateau) Monde.nav = creeNavNef(); else if (Monde.iles) Monde.nav = creeNavCiel(); creeRebondsSiBesoin(); cartesPretes[id] = { ...Monde }; delete cartesPretes[id].constructions; scene.add(Monde.groupe);
+    if (Monde.iles) marqueDalles(); rangeBlocs(); if (Monde.bateau) Monde.nav = creeNavNef(); else if (Monde.iles) Monde.nav = creeNavCiel(); creeRebondsSiBesoin(); cartesPretes[id] = { ...Monde }; delete cartesPretes[id].constructions; scene.add(Monde.groupe);
   } else Object.assign(Monde, cartesPretes[id]);
   Monde.groupe.visible = true;
 }

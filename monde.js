@@ -191,6 +191,9 @@ function suitTrajet(T, x, z) { // le point le plus loin du trajet que l'on peut 
   const P = T.pts; if (!P || !P.length) return null; let k = 0, bd = 1e9; for (let i = 0; i < Math.min(P.length, 12); i++) { const d = (P[i][0] - x) ** 2 + (P[i][1] - z) ** 2; if (d < bd) { bd = d; k = i; } }
   let m = k; for (let i = k + 1; i < Math.min(P.length, k + 14); i++) if (solDegage(x, z, P[i][0], P[i][1])) m = i; if (m === k && bd < .5 && k + 1 < P.length) m = k + 1; if (k > 0) P.splice(0, k); return P[m - k];
 }
+// plafonds : sur le bateau et dans le ciel, un plancher ou un toit arrête la tête, le tir et la caméra
+const plafonne = () => !!(Monde.bateau || Monde.iles);
+const plafondEn = (x, y, z, h) => Monde.bateau ? plafondNef(x, y, z, h) : Monde.iles ? plafondCiel(x, y, z, h) : null;
 function pousseHorsMurs(p, r) { // pieds et murs repoussent les personnages
   for (const g of Monde.geants) {
     const dx = p.x - g.x, dz = p.z - g.z, d = Math.hypot(dx, dz), m = rayonPied(g, Math.max(p.y, g.y + .3) + .3) + r;
@@ -203,6 +206,7 @@ function pousseHorsMurs(p, r) { // pieds et murs repoussent les personnages
   }
   for (const b of blocsPres(p.x, p.z)) {
     if (b.mort || p.y >= haut(b, p.x, p.z) - .75 || p.y + 1.7 <= b.y0 || !dansBloc(b, p.x, p.z, r)) continue;
+    if (b.dalle && p.y < b.y0 && dansBloc(b, p.x, p.z, 0)) continue; // sous un plancher, c'est le plafond qui arrête, pas le bord
     if (b.faux) { b.touche = p; continue; } // fausse porte : elle éclate
     const dx = p.x - b.x, dz = p.z - b.z;
     if (b.r) { const d = Math.hypot(dx, dz) || .01, k = (b.r + r) / d; p.x = b.x + dx * k; p.z = b.z + dz * k; continue; }

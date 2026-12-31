@@ -33,6 +33,15 @@ function solideCiel(x, y, z) {
   const I = ileEn(x, z); if (I && y < hautIle(I, x, z) && y > basIle(I, Math.hypot(x - I.x, z - I.z) / bordIle(I, Math.atan2(x - I.x, z - I.z)))) return true;
   for (const p of pontsPres(x, z)) { const t = surPont(p, x, z); if (t === null) continue; const h = dessusPont(p, t); if (y < h && y > h - .32) return true; } return false;
 }
+// le dessous du plancher, du toit, du balcon ou du pont dans lequel serait la tête de quelqu'un dont les pieds sont à la hauteur y
+function plafondCiel(x, y, z, h = 1.82) {
+  let c = null; for (const b of blocsPres(x, z)) if (b.dalle && y + h > b.y0 && dansBloc(b, x, z, .02) && y < haut(b, x, z) - .8 && y < b.y0 && (c === null || b.y0 < c)) c = b.y0;
+  for (const p of pontsPres(x, z)) { const t = surPont(p, x, z); if (t === null) continue; const d = dessusPont(p, t); if (y + h > d - .32 && y < d - .8 && (c === null || d - .32 < c)) c = d - .32; } return c;
+}
+function traverseCiel(r) { // cette planche passerait-elle à travers un plancher, un toit ou un pont ?
+  for (const k of [-1.9, 0, 1.9]) for (const u of [-1.2, 0, 1.2]) { const x = r.x + Math.sin(r.a) * k + Math.cos(r.a) * u, z = r.z + Math.cos(r.a) * k - Math.sin(r.a) * u, y = r.y + (r.type === 'rampe' ? MONTEE * (k + 2) / COTE : 0);
+    if (plafondCiel(x, y, z, 1.9) !== null || blocsPres(x, z).some(b => b.dalle && dansBloc(b, x, z, 0) && y > b.y0 - .1 && y < haut(b, x, z) - .3)) return true; } return false;
+}
 function pousseCiel(p, r) {
   const I = ileEn(p.x, p.z); if (I && p.y < hautIle(I, p.x, p.z) - .75) { const dx = p.x - I.x, dz = p.z - I.z, d = Math.hypot(dx, dz) || .01, b = bordIle(I, Math.atan2(dx, dz)); if (p.y + 1.5 > basIle(I, d / b)) { p.x = I.x + dx / d * (b + r); p.z = I.z + dz / d * (b + r); } }
   for (const o of pontsPres(p.x, p.z)) { // la corde retient celui qui marche, pas celui qui saute ou qui est projeté
@@ -55,6 +64,8 @@ function creePont(a, b, l, f, type) { // a, b : [x, y, z]
   const L = Math.hypot(b[0] - a[0], b[2] - a[2]), p = { pont: true, x0: a[0], y0: a[1], z0: a[2], x1: b[0], y1: b[1], z1: b[2], L, ux: (b[0] - a[0]) / L, uz: (b[2] - a[2]) / L, l, f, g0: 0, g1: 1, style: type };
   Monde.ponts.push(p); return p;
 }
+// planchers, balcons et toits : tout ce qui est large et ne descend pas jusqu'au sol
+const marqueDalles = () => { for (const b of Monde.blocs) if (!b.r && !b.pente && b.hx > .7 && b.hz > .7 && b.y1 - b.y0 < 1) b.dalle = true; };
 function rangePonts() { const G = Monde.grillePonts; for (const p of Monde.ponts) for (let s = -1; s <= p.L + 1; s += 2) for (let u = -p.l - 1; u <= p.l + 1; u += 1) { const k = cle(p.x0 + p.ux * s + p.uz * u, p.z0 + p.uz * s - p.ux * u); if (!G.has(k)) G.set(k, []); if (!G.get(k).includes(p)) G.get(k).push(p); } }
 const loinPont = (p, x, z) => { const dx = x - p.x0, dz = z - p.z0, s = Math.max(0, Math.min(p.L, dx * p.ux + dz * p.uz)); return Math.hypot(dx - p.ux * s, dz - p.uz * s); };
 
@@ -147,7 +158,7 @@ function batitMaisonCiel(m) {
   } else {
     const P2 = (w, d, h, c) => { const q = new T.BufferGeometry(), v = [[-w, 0, -d], [w, 0, -d], [w, 0, d], [-w, 0, d], [-w, h, 0], [w, h, 0]], f = [[0, 4, 5], [0, 5, 1], [2, 5, 4], [2, 4, 3], [3, 4, 0], [1, 5, 2], [0, 1, 2], [0, 2, 3]], t = []; for (const l of f) for (const i of l) t.push(...v[i]); q.setAttribute('position', new T.Float32BufferAttribute(t, 3)); q.computeVertexNormals(); deco(q, c, x, yt, z); };
     if (m.toit === 'pignon') { const H = 4.2, d = hz + .7, w = hx + .75, a = Math.atan2(H, d), L = Math.hypot(H, d); P2(hx - .1, d - .15, H - .15, m.mur);
-      for (const s of [-1, 1]) { Monde.blocs.push({ x, z: z + s * d / 2, y0: yt, y1: yt + (s > 0 ? H : 0), pente: s > 0 ? -H : H, hx: w, hz: d / 2 }); for (let i = 0; i < 9; i++) { const q = (i + .5) / 9; deco(boite(2 * w, .16, L / 9 + .16, .05), i % 2 ? m.tuile : '#' + new T.Color(m.tuile).multiplyScalar(.86).getHexString(), x, yt + H * (1 - q) + .06, z + s * d * q, 1, 1, 1, s * (a + .06)); } for (const u of [-1, 1]) deco(boite(.22, .26, L + .2, .04), bois, x + u * w, yt + H / 2, z + s * d / 2, 1, 1, 1, s * a); }
+      for (const s of [-1, 1]) { Monde.blocs.push({ x, z: z + s * d / 2, y0: yt - .3, y1: yt + (s > 0 ? H : 0), pente: s > 0 ? -H : H, hx: w, hz: d / 2, dalle: true }); for (let i = 0; i < 9; i++) { const q = (i + .5) / 9; deco(boite(2 * w, .16, L / 9 + .16, .05), i % 2 ? m.tuile : '#' + new T.Color(m.tuile).multiplyScalar(.86).getHexString(), x, yt + H * (1 - q) + .06, z + s * d * q, 1, 1, 1, s * (a + .06)); } for (const u of [-1, 1]) deco(boite(.22, .26, L + .2, .04), bois, x + u * w, yt + H / 2, z + s * d / 2, 1, 1, 1, s * a); }
       deco(boite(2 * w + .2, .3, .5, .1), '#' + new T.Color(m.tuile).multiplyScalar(.7).getHexString(), x, yt + H + .1, z); for (const u of [-1, 1]) { deco(TUBE8, bois, x + u * (hx - .08), yt + 1.7, z, .68, .3, .68, 0, 0, PI2); deco(TUBE8, '#ffe9a0', x + u * (hx - .06), yt + 1.7, z, .5, .34, .5, 0, 0, PI2); }
       deco(boite(.9, 2.6, .9, .06), '#b9856a', x + hx * .45, yt + H * .75 + .6, z - 1.6); deco(boite(1.15, .25, 1.15, .05), '#8f5f4a', x + hx * .45, yt + H * .75 + 1.95, z - 1.6);
     } else { const H = m.toit === 'moulin' ? 5.4 : 5.8, w = hx + .7, d = hz + .7; const cone = new T.CylinderGeometry(0, 1, 1, 4, 1).rotateY(Math.PI / 4); for (let i = 0; i < 7; i++) { const a = i / 7, b = (i + 1) / 7, f = q => 1 - q * .97; const q = new T.CylinderGeometry(f(b), f(a) + .035, H / 7 + .05, 4, 1).rotateY(Math.PI / 4).toNonIndexed(); q.computeVertexNormals(); deco(q, i % 2 ? m.tuile : '#' + new T.Color(m.tuile).multiplyScalar(.87).getHexString(), x, yt + H * (a + b) / 2, z, w * Math.SQRT2, 1, d * Math.SQRT2); Monde.blocs.push({ x, z, y0: yt + H * a, y1: yt + H * b, hx: w * f((a + b) / 2), hz: d * f((a + b) / 2) }); } cone.dispose();
